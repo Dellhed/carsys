@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app_settings.dart';
@@ -31,6 +33,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final ThicknessGaugeService _gaugeService = ThicknessGaugeService();
+  final AudioPlayer _audioPlayer = AudioPlayer();
   int _currentIndex = 0;
   HomeScreenState _homeState = HomeScreenState.disconnected;
   bool _showRangeBoundaries = false;
@@ -51,6 +54,7 @@ class _AppShellState extends State<AppShell> {
   final List<ArchivedReport> _reports = <ArchivedReport>[];
   int _lastHandledMeasurementSequence = 0;
   String? _lastErrorMessage;
+  HomeScreenState _lastNotifiedHomeState = HomeScreenState.disconnected;
 
   @override
   void initState() {
@@ -253,12 +257,41 @@ class _AppShellState extends State<AppShell> {
       }
     });
 
+    if (_soundNotifications) {
+      if (_lastNotifiedHomeState != HomeScreenState.connected &&
+          nextState == HomeScreenState.connected) {
+        unawaited(_playConnectSound());
+      } else if (_lastNotifiedHomeState == HomeScreenState.connected &&
+          nextState == HomeScreenState.disconnected) {
+        unawaited(_playDisconnectSound());
+      }
+    }
+    _lastNotifiedHomeState = nextState;
+
     final String? error = _gaugeService.errorMessage;
     if (error != null && error.isNotEmpty && error != _lastErrorMessage) {
       _lastErrorMessage = error;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error)),
       );
+    }
+  }
+
+  Future<void> _playConnectSound() async {
+    try {
+      await _audioPlayer.stop();
+      await _audioPlayer.play(AssetSource('sounds/pda.mp3'));
+    } catch (_) {
+      SystemSound.play(SystemSoundType.alert);
+    }
+  }
+
+  Future<void> _playDisconnectSound() async {
+    try {
+      await _audioPlayer.stop();
+      await _audioPlayer.play(AssetSource('sounds/pda.mp3'));
+    } catch (_) {
+      SystemSound.play(SystemSoundType.click);
     }
   }
 
@@ -447,6 +480,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     _gaugeService.removeListener(_handleGaugeChanged);
+    _audioPlayer.dispose();
     _gaugeService.dispose();
     super.dispose();
   }

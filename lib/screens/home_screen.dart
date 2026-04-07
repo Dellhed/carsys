@@ -138,6 +138,10 @@ class HomeScreen extends StatelessWidget {
               child: switch (state) {
                 HomeScreenState.connecting => ColoredBox(
                     color: theme.colorScheme.surface,
+                    child: _ConnectingContent(
+                      isDark: isDark,
+                      isEnglish: strings.isEnglish,
+                    ),
                   ),
                 HomeScreenState.connected => _MeasurementContent(
                     data: measurement!,
@@ -429,6 +433,67 @@ class _DisconnectedContent extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ConnectingContent extends StatelessWidget {
+  const _ConnectingContent({
+    required this.isDark,
+    required this.isEnglish,
+  });
+
+  final bool isDark;
+  final bool isEnglish;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final Color textColor = theme.colorScheme.onSurface;
+    final Color secondaryText =
+        isDark ? const Color(0xFF96A0AD) : const Color(0xFF6B7280);
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            SizedBox(
+              width: 44,
+              height: 44,
+              child: CircularProgressIndicator(
+                strokeWidth: 3.2,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              isEnglish ? 'CONNECTING...' : 'ПОДКЛЮЧЕНИЕ...',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: textColor,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              isEnglish
+                  ? 'Scanning for the gauge and establishing a Bluetooth connection.'
+                  : 'Ищем толщиномер и устанавливаем Bluetooth-соединение.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: secondaryText,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
