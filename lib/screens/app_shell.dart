@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app_settings.dart';
+import '../data/report_catalog.dart';
 import '../models/app_models.dart';
 import '../services/thickness_gauge_service.dart';
 import 'archive_screen.dart';
@@ -45,16 +46,21 @@ class _AppShellState extends State<AppShell> {
   RangeItemData? _selectedRangeItem;
   late final List<RangeItemData> _rangeItems;
   late final List<MeasurementData> _measurements;
-  late final List<ReportBrand> _brands;
-  late final List<CarBodyOption> _bodies;
-  late final List<NamedOption> _companies;
-  late final List<NamedOption> _experts;
+  List<ReportBrand> _brands = <ReportBrand>[];
+  List<CarBodyOption> _bodies = <CarBodyOption>[];
+  final List<NamedOption> _companies = const <NamedOption>[
+    NamedOption('Expert company'),
+  ];
+  final List<NamedOption> _experts = const <NamedOption>[
+    NamedOption('Ivan Ivanov'),
+  ];
   late DeviceSnapshot _deviceSnapshot;
   ReportDraft _draft = const ReportDraft();
   final List<ArchivedReport> _reports = <ArchivedReport>[];
   int _lastHandledMeasurementSequence = 0;
   String? _lastErrorMessage;
   HomeScreenState _lastNotifiedHomeState = HomeScreenState.disconnected;
+  bool _catalogLoaded = false;
 
   @override
   void initState() {
@@ -63,10 +69,7 @@ class _AppShellState extends State<AppShell> {
       defaultRangeItems(AppStrings.of(widget.language)),
     );
     _measurements = <MeasurementData>[];
-    _brands = _buildBrands();
-    _bodies = _buildBodies();
-    _companies = _buildCompanies();
-    _experts = _buildExperts();
+    _bodies = ReportCatalogLoader.buildCarBodyOptions(widget.language);
     _deviceSnapshot = const DeviceSnapshot(
       serialNumber: '--',
       batteryVoltage: '--',
@@ -79,6 +82,7 @@ class _AppShellState extends State<AppShell> {
       expert: _experts.first.name,
     );
     _gaugeService.addListener(_handleGaugeChanged);
+    unawaited(_loadReportCatalog());
     unawaited(_gaugeService.initialize());
   }
 
@@ -87,13 +91,20 @@ class _AppShellState extends State<AppShell> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.language != widget.language) {
       final AppStrings strings = AppStrings.of(widget.language);
+      final String? selectedBodyId = _draft.carBody?.id;
+      final List<CarBodyOption> updatedBodies =
+          ReportCatalogLoader.buildCarBodyOptions(widget.language);
       if (_rangeItems.isEmpty) {
         _rangeItems.addAll(defaultRangeItems(strings));
       } else {
         for (int index = 0; index < _rangeItems.length; index++) {
           final RangeItemData current = _rangeItems[index];
           final List<RangeItemData> defaults = defaultRangeItems(strings);
-          if (index < defaults.length && current.message == defaultRangeItems(AppStrings.of(oldWidget.language))[index].message) {
+          if (index < defaults.length &&
+              current.message ==
+                  defaultRangeItems(
+                    AppStrings.of(oldWidget.language),
+                  )[index].message) {
             _rangeItems[index] = RangeItemData(
               start: current.start,
               end: current.end,
@@ -104,69 +115,43 @@ class _AppShellState extends State<AppShell> {
           }
         }
       }
+      final CarBodyOption? nextBody = selectedBodyId == null
+          ? null
+          : updatedBodies.cast<CarBodyOption?>().firstWhere(
+              (CarBodyOption? item) => item?.id == selectedBodyId,
+              orElse: () => null,
+            );
+      setState(() {
+        _bodies = updatedBodies;
+        if (nextBody != null) {
+          _draft = _draft.copyWith(carBody: nextBody);
+        }
+      });
     }
   }
 
-  List<ReportBrand> _buildBrands() {
-    return <ReportBrand>[
-      const ReportBrand(
-        name: 'Audi',
-        models: <ReportModel>[
-          ReportModel(name: 'A4', defaultBodyId: 'sedan'),
-          ReportModel(name: 'A6', defaultBodyId: 'sedan'),
-          ReportModel(name: 'Q5', defaultBodyId: 'suv'),
-        ],
-      ),
-      const ReportBrand(
-        name: 'BMW',
-        models: <ReportModel>[
-          ReportModel(name: '3 Series', defaultBodyId: 'sedan'),
-          ReportModel(name: '5 Series', defaultBodyId: 'sedan'),
-          ReportModel(name: 'X5', defaultBodyId: 'suv'),
-        ],
-      ),
-      const ReportBrand(
-        name: 'Kia',
-        models: <ReportModel>[
-          ReportModel(name: 'Rio', defaultBodyId: 'sedan'),
-          ReportModel(name: 'Sportage', defaultBodyId: 'suv'),
-          ReportModel(name: 'Ceed SW', defaultBodyId: 'wagon'),
-        ],
-      ),
-      const ReportBrand(
-        name: 'Toyota',
-        models: <ReportModel>[
-          ReportModel(name: 'Camry', defaultBodyId: 'sedan'),
-          ReportModel(name: 'RAV4', defaultBodyId: 'suv'),
-          ReportModel(name: 'Corolla Wagon', defaultBodyId: 'wagon'),
-        ],
-      ),
-    ];
-  }
+  Future<void> _loadReportCatalog() async {
+    final ReportCatalog catalog = await ReportCatalogLoader.load(widget.language);
+    if (!mounted) {
+      return;
+    }
 
-  List<CarBodyOption> _buildBodies() {
-    return const <CarBodyOption>[
-      CarBodyOption(id: 'sedan', name: 'Sedan', icon: Icons.directions_car),
-      CarBodyOption(id: 'suv', name: 'SUV', icon: Icons.airport_shuttle_outlined),
-      CarBodyOption(id: 'wagon', name: 'Wagon', icon: Icons.local_shipping_outlined),
-      CarBodyOption(id: 'hatch', name: 'Hatchback', icon: Icons.time_to_leave_outlined),
-    ];
-  }
+    final String? selectedBodyId = _draft.carBody?.id;
+    final CarBodyOption? nextBody = selectedBodyId == null
+        ? null
+        : catalog.bodies.cast<CarBodyOption?>().firstWhere(
+            (CarBodyOption? item) => item?.id == selectedBodyId,
+            orElse: () => null,
+          );
 
-  List<NamedOption> _buildCompanies() {
-    return const <NamedOption>[
-      NamedOption('CarSys Expert'),
-      NamedOption('AutoCheck Pro'),
-      NamedOption('Garage Inspect'),
-    ];
-  }
-
-  List<NamedOption> _buildExperts() {
-    return const <NamedOption>[
-      NamedOption('Иван Петров'),
-      NamedOption('Алексей Соколов'),
-      NamedOption('Мария Волкова'),
-    ];
+    setState(() {
+      _brands = catalog.brands;
+      _bodies = catalog.bodies;
+      _catalogLoaded = true;
+      if (nextBody != null) {
+        _draft = _draft.copyWith(carBody: nextBody);
+      }
+    });
   }
 
   String _unitLabel(AppStrings strings) {
@@ -195,9 +180,7 @@ class _AppShellState extends State<AppShell> {
           '${timestamp.hour.toString().padLeft(2, '0')}:${timestamp.minute.toString().padLeft(2, '0')}:${timestamp.second.toString().padLeft(2, '0')}',
       date:
           '${timestamp.day.toString().padLeft(2, '0')}.${timestamp.month.toString().padLeft(2, '0')}.${timestamp.year}',
-      itemTitle: isFe
-          ? 'FE'
-          : (isNfe ? 'NFE' : strings.homeMetalBlack),
+      itemTitle: isFe ? 'FE' : (isNfe ? 'NFE' : strings.homeMetalBlack),
       itemSubtitle: isPutty
           ? strings.homeMagneticFiller
           : (isZinc ? strings.homeMetalBlackZinc : strings.homeMetalBlack),
@@ -388,6 +371,17 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _selectBrand(ReportBrand brand) {
+    if (brand.models.isEmpty) {
+      setState(() {
+        _draft = _draft.copyWith(
+          brand: brand.name,
+          clearModel: true,
+          clearBody: true,
+        );
+      });
+      return;
+    }
+
     final CarBodyOption defaultBody = _bodies.firstWhere(
       (CarBodyOption item) => item.id == brand.models.first.defaultBodyId,
       orElse: () => _bodies.first,
@@ -433,7 +427,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _startReportMeasurement() {
-    if (!_draft.isComplete) {
+    if (!_catalogLoaded || !_draft.isComplete) {
       return;
     }
     if (_homeState == HomeScreenState.disconnected) {
@@ -513,6 +507,7 @@ class _AppShellState extends State<AppShell> {
         companies: _companies,
         experts: _experts,
         isConnected: _homeState == HomeScreenState.connected,
+        isCatalogLoading: !_catalogLoaded,
         onBrandChanged: _selectBrand,
         onModelChanged: _selectModel,
         onBodyChanged: _selectBody,

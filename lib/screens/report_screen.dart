@@ -13,6 +13,7 @@ class ReportScreen extends StatefulWidget {
     required this.companies,
     required this.experts,
     required this.isConnected,
+    this.isCatalogLoading = false,
     this.onBrandChanged,
     this.onModelChanged,
     this.onBodyChanged,
@@ -28,6 +29,7 @@ class ReportScreen extends StatefulWidget {
   final List<NamedOption> companies;
   final List<NamedOption> experts;
   final bool isConnected;
+  final bool isCatalogLoading;
   final ValueChanged<ReportBrand>? onBrandChanged;
   final ValueChanged<ReportModel>? onModelChanged;
   final ValueChanged<CarBodyOption>? onBodyChanged;
@@ -73,13 +75,17 @@ class _ReportScreenState extends State<ReportScreen> {
     final AppStrings strings = AppStrings.of(widget.language);
     final ThemeData theme = Theme.of(context);
     final bool isDark = theme.brightness == Brightness.dark;
-    final ReportBrand? selectedBrand = widget.brands.cast<ReportBrand?>().firstWhere(
-      (ReportBrand? brand) => brand?.name == widget.draft.brand,
-      orElse: () => null,
-    );
-    final List<ReportModel> availableModels = selectedBrand?.models ?? const <ReportModel>[];
+    final ReportBrand? selectedBrand = widget.brands
+        .cast<ReportBrand?>()
+        .firstWhere(
+          (ReportBrand? brand) => brand?.name == widget.draft.brand,
+          orElse: () => null,
+        );
+    final List<ReportModel> availableModels =
+        selectedBrand?.models ?? const <ReportModel>[];
     final String bodyLabel =
         widget.draft.carBody?.name ?? strings.reportNotSelected;
+    final bool interactionsEnabled = !widget.isCatalogLoading;
 
     return SafeArea(
       bottom: false,
@@ -103,16 +109,35 @@ class _ReportScreenState extends State<ReportScreen> {
               strings.reportSubtitle,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: isDark ? const Color(0xFF96A0AD) : const Color(0xFF6B7280),
+                color: isDark
+                    ? const Color(0xFF96A0AD)
+                    : const Color(0xFF6B7280),
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 18),
+            if (widget.isCatalogLoading) ...<Widget>[
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1B2027) : Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF2D3640)
+                        : const Color(0xFFE1E6EF),
+                  ),
+                ),
+                child: const LinearProgressIndicator(minHeight: 6),
+              ),
+              const SizedBox(height: 10),
+            ],
             _ReportTile(
               title: strings.reportBrand,
               value: widget.draft.brand ?? strings.reportNotSelected,
               isDark: isDark,
+              enabled: interactionsEnabled,
               onTap: () {
                 _showOptionSheet<ReportBrand>(
                   title: strings.reportBrand,
@@ -129,7 +154,7 @@ class _ReportScreenState extends State<ReportScreen> {
               title: strings.reportModel,
               value: widget.draft.model ?? strings.reportNotSelected,
               isDark: isDark,
-              enabled: selectedBrand != null,
+              enabled: interactionsEnabled && selectedBrand != null,
               onTap: selectedBrand == null
                   ? null
                   : () {
@@ -148,6 +173,7 @@ class _ReportScreenState extends State<ReportScreen> {
               title: strings.reportBody,
               value: bodyLabel,
               isDark: isDark,
+              enabled: interactionsEnabled,
               leading: widget.draft.carBody == null
                   ? null
                   : Icon(
@@ -169,6 +195,7 @@ class _ReportScreenState extends State<ReportScreen> {
               title: strings.reportCompany,
               value: widget.draft.company ?? strings.reportNotSelected,
               isDark: isDark,
+              enabled: interactionsEnabled,
               onTap: () {
                 _showOptionSheet<NamedOption>(
                   title: strings.reportCompany,
@@ -183,6 +210,7 @@ class _ReportScreenState extends State<ReportScreen> {
               title: strings.reportExpert,
               value: widget.draft.expert ?? strings.reportNotSelected,
               isDark: isDark,
+              enabled: interactionsEnabled,
               onTap: () {
                 _showOptionSheet<NamedOption>(
                   title: strings.reportExpert,
@@ -203,15 +231,18 @@ class _ReportScreenState extends State<ReportScreen> {
             SizedBox(
               height: 52,
               child: FilledButton(
-                onPressed:
-                    widget.draft.isComplete ? widget.onStartPressed : null,
+                onPressed: widget.draft.isComplete && interactionsEnabled
+                    ? widget.onStartPressed
+                    : null,
                 style: FilledButton.styleFrom(
                   backgroundColor: isDark ? Colors.white : Colors.black,
                   foregroundColor: isDark ? Colors.black : Colors.white,
-                  disabledBackgroundColor:
-                      isDark ? const Color(0xFF2B313A) : const Color(0xFFE5E7EB),
-                  disabledForegroundColor:
-                      isDark ? const Color(0xFF707A86) : const Color(0xFF9CA3AF),
+                  disabledBackgroundColor: isDark
+                      ? const Color(0xFF2B313A)
+                      : const Color(0xFFE5E7EB),
+                  disabledForegroundColor: isDark
+                      ? const Color(0xFF707A86)
+                      : const Color(0xFF9CA3AF),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -251,8 +282,7 @@ class _ReportPreviewCard extends StatelessWidget {
     final AppStrings strings = AppStrings.of(language);
     final Color borderColor =
         isDark ? const Color(0xFF2D3640) : const Color(0xFFE1E6EF);
-    final Color cardColor =
-        isDark ? const Color(0xFF1B2027) : Colors.white;
+    final Color cardColor = isDark ? const Color(0xFF1B2027) : Colors.white;
     final Color secondary =
         isDark ? const Color(0xFF96A0AD) : const Color(0xFF6B7280);
     final Color main = isDark ? const Color(0xFFF5F7FA) : const Color(0xFF111111);
@@ -275,14 +305,20 @@ class _ReportPreviewCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isConnected
                       ? const Color(0xFFDCFCE7)
-                      : (isDark ? const Color(0xFF26303A) : const Color(0xFFF3F4F6)),
+                      : (isDark
+                            ? const Color(0xFF26303A)
+                            : const Color(0xFFF3F4F6)),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
-                  isConnected ? Icons.bluetooth_connected : Icons.bluetooth_disabled,
+                  isConnected
+                      ? Icons.bluetooth_connected
+                      : Icons.bluetooth_disabled,
                   color: isConnected
                       ? const Color(0xFF15803D)
-                      : (isDark ? const Color(0xFF96A0AD) : const Color(0xFF6B7280)),
+                      : (isDark
+                            ? const Color(0xFF96A0AD)
+                            : const Color(0xFF6B7280)),
                 ),
               ),
               const SizedBox(width: 12),
