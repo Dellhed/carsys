@@ -6,11 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app_settings.dart';
+import '../data/report_body_templates.dart';
 import '../data/report_catalog.dart';
 import '../models/app_models.dart';
 import '../services/thickness_gauge_service.dart';
 import 'archive_screen.dart';
 import 'home_screen.dart';
+import 'report_detail_screen.dart';
+import 'report_measurement_screen.dart';
 import 'report_screen.dart';
 import 'settings_screen.dart';
 
@@ -48,6 +51,7 @@ class _AppShellState extends State<AppShell> {
   late final List<MeasurementData> _measurements;
   List<ReportBrand> _brands = <ReportBrand>[];
   List<CarBodyOption> _bodies = <CarBodyOption>[];
+  List<ReportBodyTemplate> _bodyTemplates = <ReportBodyTemplate>[];
   final List<NamedOption> _companies = const <NamedOption>[
     NamedOption('Expert company'),
   ];
@@ -57,10 +61,13 @@ class _AppShellState extends State<AppShell> {
   late DeviceSnapshot _deviceSnapshot;
   ReportDraft _draft = const ReportDraft();
   final List<ArchivedReport> _reports = <ArchivedReport>[];
+  ActiveReportSession? _activeSession;
+  ArchivedReport? _selectedArchivedReport;
   int _lastHandledMeasurementSequence = 0;
   String? _lastErrorMessage;
   HomeScreenState _lastNotifiedHomeState = HomeScreenState.disconnected;
   bool _catalogLoaded = false;
+  bool _bodyTemplatesLoaded = false;
 
   @override
   void initState() {
@@ -83,6 +90,7 @@ class _AppShellState extends State<AppShell> {
     );
     _gaugeService.addListener(_handleGaugeChanged);
     unawaited(_loadReportCatalog());
+    unawaited(_loadReportBodyTemplates());
     unawaited(_gaugeService.initialize());
   }
 
@@ -127,6 +135,8 @@ class _AppShellState extends State<AppShell> {
           _draft = _draft.copyWith(carBody: nextBody);
         }
       });
+      unawaited(_loadReportCatalog());
+      unawaited(_loadReportBodyTemplates());
     }
   }
 
@@ -154,11 +164,24 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  Future<void> _loadReportBodyTemplates() async {
+    final List<ReportBodyTemplate> templates =
+        await ReportBodyTemplateLoader.load(widget.language);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _bodyTemplates = templates;
+      _bodyTemplatesLoaded = true;
+    });
+  }
+
   String _unitLabel(AppStrings strings) {
     return _unit == AppUnit.millimeters ? strings.unitMm : strings.unitMkm;
   }
 
   bool get _displayInMillimeters => _unit == AppUnit.millimeters;
+  bool get _reportAssetsLoaded => _catalogLoaded && _bodyTemplatesLoaded;
 
   MeasurementData _buildMeasurement(
     AppStrings strings, {
@@ -427,7 +450,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _startReportMeasurement() {
-    if (!_catalogLoaded || !_draft.isComplete) {
+    if (!_reportAssetsLoaded || !_draft.isComplete) {
       return;
     }
     if (_homeState == HomeScreenState.disconnected) {
@@ -437,38 +460,175 @@ class _AppShellState extends State<AppShell> {
       return;
     }
 
+    final ReportBodyTemplate? template = ReportBodyTemplateLoader.findByBodyId(
+      _bodyTemplates,
+      _draft.carBody!.id,
+    );
+    if (template == null || template.parts.isEmpty) {
+      return;
+    }
+
+    final int reportId = _reports.length + 1;
+    final String title =
+        '${AppStrings.of(widget.language).reportTitle} ${_draft.brand} ${_draft.model}';
+    setState(() {
+      _activeSession = ActiveReportSession(
+        id: reportId,
+        draft: _draft,
+        template: template,
+        metadata: ReportMetadata(
+          reportName: title,
+          deviceName: 'DPM',
+          deviceSerial: _deviceSnapshot.serialNumber,
+        ),
+        createdAt: DateTime.now(),
+        measurements: const <ReportMeasurementRecord>[],
+        selectedPartId: template.parts.first.id,
+        selectedPointId: template.parts.first.points.isEmpty
+            ? null
+            : template.parts.first.points.first.id,
+      );
+      _currentIndex = 1;
+    });
+  }
+
+  void _selectSessionPart(String partId) {
+    final ActiveReportSession? session = _activeSession;
+    if (session == null) {
+      return;
+    }
+    final ReportPartTemplate part = session.template.parts.firstWhere(
+      (ReportPartTemplate item) => item.id == partId,
+      orElse: () => session.template.parts.first,
+    );
+    setState(() {
+      _activeSession = session.copyWith(
+        selectedPartId: part.id,
+        selectedPointId: part.points.isEmpty ? null : part.points.first.id,
+      );
+    });
+  }
+
+  void _selectSessionPoint(String pointId) {
+    final ActiveReportSession? session = _activeSession;
+    if (session == null) {
+      return;
+    }
+    setState(() {
+      _activeSession = session.copyWith(selectedPointId: pointId);
+    });
+  }
+
+  void _captureSessionMeasurement() {
+    final ActiveReportSession? session = _activeSession;
     final AppStrings strings = AppStrings.of(widget.language);
-    if (_measurements.isEmpty) {
+    if (session == null || session.selectedPartId == null || session.selectedPointId == null) {
+      return;
+    }
+    if (_gaugeService.lastMeasurementMicrons == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(strings.homeNoMeasurementsHint)),
       );
       return;
     }
-
-    final MeasurementData measurement = _measurements.first;
-    final int reportId = _reports.length + 1;
-    final ArchivedReport report = ArchivedReport(
-      id: reportId,
-      title: '${strings.reportTitle} ${_draft.brand} ${_draft.model}',
-      brand: _draft.brand!,
-      model: _draft.model!,
-      carBody: _draft.carBody!.name,
-      company: _draft.company!,
-      expert: _draft.expert!,
-      createdAt: DateTime.now(),
-      measurementCount: _measurements.length,
-      lastValueMm: measurement.microns / 1000,
-      statusMessage: measurement.statusMessage,
+    final ReportPartTemplate part = session.template.parts.firstWhere(
+      (ReportPartTemplate item) => item.id == session.selectedPartId,
     );
+    final ReportPointTemplate point = part.points.firstWhere(
+      (ReportPointTemplate item) => item.id == session.selectedPointId,
+    );
+    final MeasurementData live = _buildMeasurement(
+      strings,
+      microns: _gaugeService.lastMeasurementMicrons!,
+      flags: _gaugeService.lastMeasurementFlags,
+      timestamp: DateTime.now(),
+    );
+    final ReportMeasurementRecord record = ReportMeasurementRecord(
+      partId: part.id,
+      partLabel: part.label,
+      pointId: point.id,
+      pointNumber: point.number,
+      valueMicrons: live.microns,
+      flags: _gaugeService.lastMeasurementFlags,
+      metalType: live.metalType,
+      statusMessage: live.statusMessage,
+      colorHex: _colorToHex(live.statusBackgroundColor),
+      measuredAt: DateTime.now(),
+    );
+    final List<ReportMeasurementRecord> updated =
+        List<ReportMeasurementRecord>.from(session.measurements);
+    final int existingIndex =
+        updated.indexWhere((ReportMeasurementRecord item) => item.pointId == point.id);
+    if (existingIndex >= 0) {
+      updated[existingIndex] = record;
+    } else {
+      updated.add(record);
+    }
+    final List<ReportPointTemplate> remaining = part.points
+        .where(
+          (ReportPointTemplate item) =>
+              !updated.any((ReportMeasurementRecord record) => record.pointId == item.id),
+        )
+        .toList(growable: false);
+    setState(() {
+      _activeSession = session.copyWith(
+        measurements: updated,
+        selectedPointId: remaining.isEmpty ? point.id : remaining.first.id,
+      );
+    });
+  }
 
+  void _finishSession() {
+    final ActiveReportSession? session = _activeSession;
+    if (session == null) {
+      return;
+    }
+    final ArchivedReport report = ArchivedReport(
+      id: session.id,
+      title: session.metadata.reportName ?? 'Report ${session.id}',
+      brand: session.draft.brand ?? '--',
+      model: session.draft.model ?? '--',
+      carBody: session.draft.carBody?.name ?? '--',
+      company: session.draft.company ?? '--',
+      expert: session.draft.expert ?? '--',
+      createdAt: session.createdAt,
+      metadata: session.metadata.copyWith(
+        deviceSerial: _deviceSnapshot.serialNumber,
+      ),
+      template: session.template,
+      measurements: session.measurements,
+    );
     setState(() {
       _reports.insert(0, report);
-      _currentIndex = 0;
+      _selectedArchivedReport = report;
+      _activeSession = null;
+      _currentIndex = 2;
     });
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(strings.reportCreatedMessage)),
-    );
+  void _discardActiveSession() {
+    setState(() {
+      _activeSession = null;
+    });
+  }
+
+  void _openArchivedReport(ArchivedReport report) {
+    setState(() {
+      _selectedArchivedReport = report;
+      _currentIndex = 2;
+    });
+  }
+
+  void _closeArchivedReport() {
+    setState(() {
+      _selectedArchivedReport = null;
+    });
+  }
+
+  String _colorToHex(Color color) {
+    final String rgb =
+        color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase();
+    return '#$rgb';
   }
 
   @override
@@ -483,6 +643,54 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final AppStrings strings = AppStrings.of(widget.language);
+    final MeasurementData? liveMeasurement =
+        _measurements.isEmpty ? null : _measurements.first;
+
+    final Widget reportTab = _activeSession == null
+        ? ReportScreen(
+            language: widget.language,
+            draft: _draft,
+            brands: _brands,
+            bodies: _bodies,
+            companies: _companies,
+            experts: _experts,
+            isConnected: _homeState == HomeScreenState.connected,
+            isCatalogLoading: !_reportAssetsLoaded,
+            onBrandChanged: _selectBrand,
+            onModelChanged: _selectModel,
+            onBodyChanged: _selectBody,
+            onCompanyChanged: _selectCompany,
+            onExpertChanged: _selectExpert,
+            onStartPressed: _startReportMeasurement,
+          )
+        : ReportMeasurementScreen(
+            language: widget.language,
+            session: _activeSession!,
+            isConnected: _homeState == HomeScreenState.connected,
+            hasLiveMeasurement: liveMeasurement != null,
+            liveValueLabel: liveMeasurement == null
+                ? '--'
+                : '${liveMeasurement.formatValue(_displayInMillimeters)} ${_unitLabel(strings)}',
+            liveStatusMessage:
+                liveMeasurement?.statusMessage ?? strings.homeNoMeasurements,
+            onPartSelected: _selectSessionPart,
+            onPointSelected: _selectSessionPoint,
+            onCapturePressed: _captureSessionMeasurement,
+            onFinishPressed: _finishSession,
+            onBackPressed: _discardActiveSession,
+          );
+
+    final Widget archiveTab = _selectedArchivedReport == null
+        ? ArchiveScreen(
+            language: widget.language,
+            reports: _reports,
+            onReportTap: _openArchivedReport,
+          )
+        : ReportDetailScreen(
+            language: widget.language,
+            report: _selectedArchivedReport!,
+            onBackPressed: _closeArchivedReport,
+          );
 
     final List<Widget> screens = <Widget>[
       HomeScreen(
@@ -499,26 +707,8 @@ class _AppShellState extends State<AppShell> {
         onConnectPressed: _startConnectionFlow,
         onDeleteMeasurement: _deleteMeasurement,
       ),
-      ReportScreen(
-        language: widget.language,
-        draft: _draft,
-        brands: _brands,
-        bodies: _bodies,
-        companies: _companies,
-        experts: _experts,
-        isConnected: _homeState == HomeScreenState.connected,
-        isCatalogLoading: !_catalogLoaded,
-        onBrandChanged: _selectBrand,
-        onModelChanged: _selectModel,
-        onBodyChanged: _selectBody,
-        onCompanyChanged: _selectCompany,
-        onExpertChanged: _selectExpert,
-        onStartPressed: _startReportMeasurement,
-      ),
-      ArchiveScreen(
-        language: widget.language,
-        reports: _reports,
-      ),
+      reportTab,
+      archiveTab,
       _showRangeBoundaries
           ? _selectedRangeItem != null
               ? RangeEditorFormScreen(
@@ -593,6 +783,9 @@ class _AppShellState extends State<AppShell> {
                   _isCreatingRange = false;
                   _selectedRangeItem = null;
                   _showRangeBoundaries = false;
+                }
+                if (index != 2) {
+                  _selectedArchivedReport = null;
                 }
               });
             },

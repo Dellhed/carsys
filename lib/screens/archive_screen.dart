@@ -8,10 +8,12 @@ class ArchiveScreen extends StatelessWidget {
     super.key,
     required this.language,
     required this.reports,
+    this.onReportTap,
   });
 
   final AppLanguage language;
   final List<ArchivedReport> reports;
+  final ValueChanged<ArchivedReport>? onReportTap;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +50,9 @@ class ArchiveScreen extends StatelessWidget {
                           report: reports[index],
                           language: language,
                           isDark: isDark,
+                          onTap: onReportTap == null
+                              ? null
+                              : () => onReportTap!(reports[index]),
                         );
                       },
                     ),
@@ -112,11 +117,13 @@ class _ArchiveReportCard extends StatelessWidget {
     required this.report,
     required this.language,
     required this.isDark,
+    this.onTap,
   });
 
   final ArchivedReport report;
   final AppLanguage language;
   final bool isDark;
+  final VoidCallback? onTap;
 
   String _dateLabel() {
     String twoDigits(int value) => value.toString().padLeft(2, '0');
@@ -136,14 +143,19 @@ class _ArchiveReportCard extends StatelessWidget {
     final Color mainText =
         isDark ? const Color(0xFFF5F7FA) : const Color(0xFF322A2A);
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-      decoration: BoxDecoration(
-        color: cardColor,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
@@ -257,6 +269,8 @@ class _ArchiveReportCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }
