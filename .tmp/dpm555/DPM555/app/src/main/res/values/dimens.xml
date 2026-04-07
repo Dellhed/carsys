@@ -1,0 +1,21 @@
+<resources>
+    <dimen name="text_margin">16dp</dimen>
+    <dimen name="fab_margin">16dp</dimen>
+    <dimen name="title_windows_text_size">20dp</dimen>
+    <dimen name="toast_text_size">16dp</dimen>
+    <dimen name="dialog_wait_text_size">16dp</dimen>
+    <dimen name="button_text_size">14dp</dimen>
+    <dimen name="min_text_size">12dp</dimen>
+    <dimen name="normal_text_size">14dp</dimen>
+    <dimen name="med_text_size">18dp</dimen>
+    <dimen name="max_text_size">24dp</dimen>
+    <dimen name="input_text_size">20dp</dimen>
+    <dimen name="log_text_size">12dp</dimen>
+    <dimen name="mes_text_size">14dp</dimen>
+    <dimen name="menu_text_size">14dp</dimen>
+    <dimen name="item_size">80dp</dimen>
+    <dimen name="measure_text_size">100dp</dimen>
+    <dimen name="point_text_size">16dp</dimen>
+    <dimen name="point_width">32dp</dimen>
+    <dimen name="point_height">32dp</dimen>
+</resources>

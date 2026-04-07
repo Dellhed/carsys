@@ -1,0 +1,59 @@
+[versions]
+agp = "8.6.0"
+ambilwarna = "2.0.1"
+androidPdfViewer = "3.1.0-beta.1"
+androidpdfviewerv1 = "1.6.0'"
+appcompatV7 = "28.0.0"
+itextg = "5.5.11"
+junit = "4.13.2"
+junitVersion = "1.2.1"
+espressoCore = "3.6.1"
+appcompat = "1.7.0"
+material = "1.12.0"
+activity = "1.9.2"
+constraintlayout = "2.1.4"
+gridlayout = "1.0.0"
+monitor = "1.7.1"
+multidex = "2.0.1"
+preference = "1.2.1"
+rangeseekbarLibrary = "0.3.0"
+rangeseekbarLibraryVersion = "0.1.0"
+sqliteassethelper = "2.0.1"
+yahooRangeseekbarLibrary = "0.2.0-SNAPSHOT"
+navigationFragment = "2.8.2"
+navigationUi = "2.8.2"
+recyclerview = "1.4.0"
+scenecore = "1.0.0-alpha04"
+firebaseCrashlyticsBuildtools = "3.0.6"
+
+[libraries]
+ambilwarna = { module = "com.github.yukuku:ambilwarna", version.ref = "ambilwarna" }
+android-pdf-viewer = { module = "com.github.barteksc:android-pdf-viewer", version.ref = "androidPdfViewer" }
+androidpdfviewerv1 = { module = "'com.github.barteksc:AndroidPdfViewerV1", version.ref = "androidpdfviewerv1" }
+appcompat-v7 = { module = "com.android.support:appcompat-v7", version.ref = "appcompatV7" }
+design = { module = "com.android.support:design", version.ref = "appcompatV7" }
+itextg = { module = "com.itextpdf:itextg", version.ref = "itextg" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
+espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
+appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+activity = { group = "androidx.activity", name = "activity", version.ref = "activity" }
+constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
+gridlayout = { group = "androidx.gridlayout", name = "gridlayout", version.ref = "gridlayout" }
+monitor = { group = "androidx.test", name = "monitor", version.ref = "monitor" }
+multidex = { module = "com.android.support:multidex", version.ref = "multidex" }
+preference = { group = "androidx.preference", name = "preference", version.ref = "preference" }
+rangeseekbar-library = { module = "org.florescu.android.rangeseekbar:rangeseekbar-library", version.ref = "rangeseekbarLibrary" }
+rangeseekbar-library-v020snapshot = { module = "com.yahoo.mobile.client.android.util.rangeseekbar:rangeseekbar-library", version.ref = "yahooRangeseekbarLibrary" }
+sqliteassethelper = { module = "com.readystatesoftware.sqliteasset:sqliteassethelper", version.ref = "sqliteassethelper" }
+yahoo-rangeseekbar-library = { module = "com.yahoo.mobile.client.android.util.rangeseekbar:rangeseekbar-library", version.ref = "rangeseekbarLibraryVersion" }
+navigation-fragment = { group = "androidx.navigation", name = "navigation-fragment", version.ref = "navigationFragment" }
+navigation-ui = { group = "androidx.navigation", name = "navigation-ui", version.ref = "navigationUi" }
+recyclerview = { group = "androidx.recyclerview", name = "recyclerview", version.ref = "recyclerview" }
+scenecore = { group = "androidx.xr.scenecore", name = "scenecore", version.ref = "scenecore" }
+firebase-crashlytics-buildtools = { group = "com.google.firebase", name = "firebase-crashlytics-buildtools", version.ref = "firebaseCrashlyticsBuildtools" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+

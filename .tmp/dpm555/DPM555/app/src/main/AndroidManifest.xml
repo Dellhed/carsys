@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="true" />
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="true" />
+
+    <application
+        android:allowBackup="true"
+        android:fullBackupContent="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:requestLegacyExternalStorage="true"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.DPM555"
+        tools:targetApi="tiramisu">
+        <activity
+            android:name=".ThicknessTableActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".MeasurementRulesActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".TextViewActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".RangeEditActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".DevRangeActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".ViewReportActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".ReportActivity"
+            android:exported="false"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustPan" />
+        <activity
+            android:name=".MeasuringActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".ExpertViewActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".CarPartViewActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".CarBodyViewActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".ExpertEditActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".CompanyViewActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".SettingCompanyActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".ModelViewActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".BrandViewActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".SettingReportActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".CalibrationEditDialogActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".SettingUpCalibrationsActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".RangLimitsEditActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".DebugActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".DialogActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false" />
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="true" />
+        <activity
+            android:name=".RangeLimitsActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="false"
+            android:theme="@style/Theme.DPM555" />
+        <activity
+            android:name=".SplashActivity"
+            android:configChanges="orientation"
+            android:screenOrientation="portrait"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <meta-data
+            android:name="preloaded_fonts"
+            android:resource="@array/preloaded_fonts" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="ru.carsys.dpm_555.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+
+            <!-- ressource file to create -->
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+
+</manifest>

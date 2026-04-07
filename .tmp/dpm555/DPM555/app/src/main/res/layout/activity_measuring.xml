@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:visibility="visible"
+    android:animateLayoutChanges="true"
+    tools:context=".MeasuringActivity">
+
+    <Button
+        android:id="@+id/pB_Back"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="4dp"
+        android:insetLeft="3dp"
+        android:insetRight="3dp"
+        android:onClick="onClick_pB_Back"
+        android:padding="4dp"
+        android:paddingStart="4dp"
+        android:paddingLeft="4dp"
+        android:paddingTop="4dp"
+        android:paddingRight="4dp"
+        android:paddingBottom="4dp"
+        android:fontFamily="@font/roboto"
+        app:icon="@drawable/back"
+        app:iconSize="24dp"
+        app:iconTint="@color/textColorPrimary"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:strokeWidth="0dp" />
+
+    <Button
+        android:id="@+id/pB_Next"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="10dp"
+        android:insetLeft="3dp"
+        android:insetRight="3dp"
+        android:onClick="onClick_pB_Next"
+        android:padding="4dp"
+        android:paddingStart="4dp"
+        android:paddingLeft="4dp"
+        android:paddingTop="4dp"
+        android:paddingRight="4dp"
+        android:paddingBottom="4dp"
+        app:icon="@drawable/next"
+        app:iconSize="24dp"
+        android:fontFamily="@font/roboto"
+        app:iconTint="@color/textColorPrimary"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:strokeWidth="0dp" />
+
+    <TextView
+        android:id="@+id/tView_CarPart_Title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/Measurements"
+        android:textSize="@dimen/title_windows_text_size"
+        android:fontFamily="@font/roboto"
+        app:layout_constraintBottom_toBottomOf="@+id/pB_Back"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/pB_Back" />
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/cLayout_Measure"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/item_size"
+        android:layout_marginStart="5dp"
+        android:layout_marginTop="5dp"
+        android:layout_marginEnd="5dp"
+        android:animateLayoutChanges="true"
+        android:background="@drawable/rounded_items_ui"
+        android:onClick="on_cLayout_Measure"
+        android:padding="5dp"
+        android:visibility="visible"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/tView_CarPart_Title">
+
+        <TextView
+            android:id="@+id/tView_PointNum"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/roboto"
+            android:text="#-"
+            android:textSize="@dimen/normal_text_size"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/tView_MeasureDate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/roboto"
+            android:text="--.--.----"
+            android:textSize="@dimen/normal_text_size"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/tView_MeasureTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:fontFamily="@font/roboto"
+            android:text="--:--:--"
+            android:textSize="@dimen/normal_text_size"
+            app:layout_constraintEnd_toStartOf="@+id/tView_MeasureDate"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <View
+            android:id="@+id/view_RangeGreen"
+            android:layout_width="15dp"
+            android:layout_height="15dp"
+            android:layout_marginEnd="5dp"
+            android:background="@drawable/tim"
+            app:layout_constraintBottom_toBottomOf="@+id/tView_MeasureTime"
+            app:layout_constraintEnd_toStartOf="@+id/tView_MeasureTime"
+            app:layout_constraintTop_toTopOf="@+id/tView_MeasureTime" />
+
+        <ImageView
+            android:id="@+id/view_MeasureIndicator"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="5dp"
+            android:src="@drawable/indicator"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/tView_PointNum" />
+
+        <TextView
+            android:id="@+id/tView_MeasureValue"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="5dp"
+            android:fontFamily="@font/roboto_bold"
+            android:text="---"
+            android:textSize="32dp"
+            app:layout_constraintBottom_toBottomOf="@+id/view_MeasureIndicator"
+            app:layout_constraintEnd_toStartOf="@+id/tView_MeasureUnit"
+            app:layout_constraintTop_toTopOf="@+id/view_MeasureIndicator" />
+
+        <TextView
+            android:id="@+id/tView_MeasureUnit"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="130dp"
+            android:layout_marginBottom="7dp"
+            android:fontFamily="@font/roboto_bold"
+            android:text="---"
+            android:textSize="@dimen/normal_text_size"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent" />
+
+        <TextView
+            android:id="@+id/tView_MeasureBaseMaterial"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="180dp"
+            android:fontFamily="@font/roboto"
+            android:text="---"
+            android:textSize="@dimen/min_text_size"
+            app:layout_constraintBottom_toTopOf="@+id/tView_MeasureExtMaterial"
+            app:layout_constraintStart_toStartOf="parent"
+            tools:ignore="MissingConstraints" />
+
+        <TextView
+            android:id="@+id/tView_MeasureExtMaterial"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
+            android:fontFamily="@font/roboto"
+            android:text="---"
+            android:textSize="@dimen/min_text_size"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="@+id/tView_MeasureBaseMaterial" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <FrameLayout
+        android:id="@+id/fLayout_root"
+        android:layout_width="350dp"
+        android:layout_height="400dp"
+        android:layout_marginTop="5dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/cLayout_Measure">
+
+        <ImageView
+            android:id="@+id/iView_Car"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/white" />
+
+    </FrameLayout>
+
+    <View
+        android:id="@+id/divider7"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_marginTop="5dp"
+        android:background="?android:attr/listDivider"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/fLayout_root" />
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/cLayout_Connect"
+        style="@style/Base.Theme.DPM555"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/rounded_dialog_ui"
+        android:padding="10dp"
+        app:layout_constraintBottom_toTopOf="@+id/divider7"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/fLayout_root">
+
+        <Button
+            android:id="@+id/pB_Connect"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
+            android:layout_width="170dp"
+            android:layout_height="61dp"
+            android:onClick="onClick_pB_Connect"
+            android:paddingLeft="15dp"
+            android:paddingRight="15dp"
+            android:textSize="@dimen/button_text_size"
+            android:text="@string/Connect"
+            android:fontFamily="@font/roboto"
+            android:textColor="@color/textColorPrimary"
+            app:backgroundTint="@color/windowsBackgroundColor"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintHorizontal_bias="0.497"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/textV_Connect" />
+
+        <TextView
+            android:id="@+id/textV_Connect"
+            style="@style/Base.Theme.DPM555"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/roboto_bold"
+            android:paddingLeft="15dp"
+            android:paddingTop="5dp"
+            android:paddingRight="15dp"
+            android:text="@string/TheThicknessGaugeIsNotConnected"
+            android:textColor="@color/red"
+            android:textSize="@dimen/med_text_size"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <ListView
+        android:id="@+id/lView_ListCarPart"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@color/windowsBackgroundColor"
+        android:divider="@null"
+        android:dividerHeight="5dp"
+        android:padding="5dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.0"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/divider7" >
+
+    </ListView>
+
+
+</androidx.constraintlayout.widget.ConstraintLayout>

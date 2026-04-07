@@ -1,0 +1,402 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:context=".HomeFragment">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <View
+            android:id="@+id/view"
+            android:layout_width="match_parent"
+            android:layout_height="27dp"
+            android:background="@drawable/logo"
+            android:visibility="invisible"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            tools:ignore="MissingConstraints" />
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/constraintLayout"
+            android:layout_width="match_parent"
+            android:layout_height="160dp"
+            android:background="@drawable/rounded_items_ui"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/view"
+            tools:ignore="MissingConstraints">
+
+            <TextView
+                android:id="@+id/tView_Mode"
+                style="@style/Theme.DPM555"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:fontFamily="@font/roboto"
+                android:text="@string/AUTO"
+                android:textSize="@dimen/med_text_size"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
+
+            <View
+                android:id="@+id/view_TurboMode"
+                android:layout_width="15dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/turbo_mode"
+                android:visibility="invisible"
+                app:layout_constraintBottom_toBottomOf="@+id/tView_Mode"
+                app:layout_constraintEnd_toStartOf="@+id/view_ContinuousMode"
+                app:layout_constraintTop_toTopOf="@+id/tView_Mode" />
+
+            <View
+                android:id="@+id/view_ContinuousMode"
+                android:layout_width="30dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/continuous_mode"
+                android:visibility="invisible"
+                app:layout_constraintBottom_toBottomOf="@+id/view_TurboMode"
+                app:layout_constraintEnd_toStartOf="@+id/view3"
+                app:layout_constraintTop_toTopOf="@+id/view_TurboMode" />
+
+            <View
+                android:id="@+id/view3"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="5dp"
+                android:background="@drawable/bluetooth"
+                app:layout_constraintBottom_toBottomOf="@+id/view_TurboMode"
+                app:layout_constraintEnd_toStartOf="@+id/tView_SN"
+                app:layout_constraintTop_toTopOf="@+id/view_TurboMode" />
+
+            <TextView
+                android:id="@+id/tView_SN"
+                style="@style/Theme.DPM555"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="25dp"
+                android:fontFamily="@font/roboto"
+                android:text="#----"
+                android:textSize="@dimen/normal_text_size"
+                app:layout_constraintBottom_toBottomOf="@+id/view3"
+                app:layout_constraintEnd_toStartOf="@+id/view_Batt"
+                app:layout_constraintTop_toTopOf="@+id/view3" />
+
+            <ImageView
+                android:id="@+id/view_Batt"
+                android:layout_width="8dp"
+                android:layout_height="15dp"
+                android:layout_marginEnd="5dp"
+                android:background="@drawable/battery"
+                app:layout_constraintBottom_toBottomOf="@+id/tView_SN"
+                app:layout_constraintEnd_toStartOf="@+id/tView_Voltage"
+                app:layout_constraintTop_toTopOf="@+id/tView_SN" />
+
+            <TextView
+                android:id="@+id/tView_Voltage"
+                style="@style/Theme.DPM555"
+                android:layout_width="wrap_content"
+                android:layout_height="18dp"
+                android:layout_marginEnd="5dp"
+                android:fontFamily="@font/roboto"
+                android:text="2.85"
+                android:textSize="@dimen/normal_text_size"
+                android:textColor="@color/textColorPrimary"
+                app:layout_constraintBottom_toBottomOf="@+id/view_Batt"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="@+id/view_Batt" />
+
+            <View
+                android:id="@+id/view5"
+                android:layout_width="match_parent"
+                android:layout_height="110dp"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
+            <TextView
+                android:id="@+id/textV_Result"
+                style="@style/Theme.DPM555"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="20dp"
+                android:fontFamily="@font/roboto_bold"
+                android:text="3.023"
+                android:textSize="@dimen/measure_text_size"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="@+id/view5"
+                app:layout_constraintStart_toStartOf="@+id/view5"
+                app:layout_constraintTop_toTopOf="parent" />
+
+            <TextView
+                android:id="@+id/tView_MetalTypeBase"
+                style="@style/Theme.DPM555"
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:layout_marginStart="5dp"
+                android:fontFamily="@font/roboto_bold"
+                android:text="@string/MetalType"
+                android:textSize="@dimen/med_text_size"
+                app:layout_constraintBottom_toTopOf="@+id/tView_MetalTypExt"
+                app:layout_constraintStart_toStartOf="parent" />
+
+            <TextView
+                android:id="@+id/tView_Unit"
+                style="@style/Theme.DPM555"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:fontFamily="@font/roboto_bold"
+                android:text="@string/UnitMM"
+                android:textSize="@dimen/med_text_size"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/view5"
+                app:layout_constraintVertical_bias="0.437" />
+
+            <TextView
+                android:id="@+id/tView_MetalTypExt"
+                style="@style/Theme.DPM555"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="2dp"
+                android:fontFamily="@font/roboto_bold"
+                android:text=""
+                android:textSize="12dp"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="@+id/tView_MetalTypeBase" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <View
+            android:id="@+id/view_Offset"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_marginTop="5dp"
+            android:background="@drawable/rounded_ui"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/constraintLayout" />
+
+        <TextView
+            android:id="@+id/tView_Offset"
+            style="@style/Theme.DPM555"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/roboto_bold"
+            app:layout_constraintBottom_toBottomOf="@+id/view_Offset"
+            app:layout_constraintEnd_toEndOf="@+id/view_Offset"
+            app:layout_constraintStart_toStartOf="@+id/view_Offset"
+            app:layout_constraintTop_toTopOf="@+id/view_Offset" />
+
+        <View
+            android:id="@+id/view_Message"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_marginTop="5dp"
+            android:background="@drawable/rounded_ui"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/view_Offset" />
+
+        <TextView
+            android:id="@+id/tView_Description"
+            style="@style/Theme.DPM555"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/roboto_bold"
+            app:layout_constraintBottom_toBottomOf="@+id/view_Message"
+            app:layout_constraintEnd_toEndOf="@+id/view_Message"
+            app:layout_constraintStart_toStartOf="@+id/view_Message"
+            app:layout_constraintTop_toTopOf="@+id/view_Message" />
+
+        <View
+            android:id="@+id/view_RangBox"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="5dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/view_Message" />
+
+
+        <View
+            android:id="@+id/view_Rang"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/triangle"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@+id/view_RangBox" />
+
+
+        <LinearLayout
+            android:id="@+id/lLayout_RangBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="15dp"
+            android:layout_marginEnd="15dp"
+            android:orientation="horizontal"
+            android:padding="1dp"
+            app:layout_constraintBottom_toBottomOf="@+id/view_RangBox"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="@+id/view_RangBox"
+            app:layout_constraintTop_toBottomOf="@+id/view_Rang">
+
+
+
+
+        </LinearLayout>
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/constraintLayout2"
+            android:layout_width="match_parent"
+            android:layout_height="98dp"
+            style="@style/Base.Theme.DPM555"
+            android:background="@drawable/rounded_items_ui"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/view_RangBox">
+
+            <androidx.gridlayout.widget.GridLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="15dp"
+                android:padding="5dp"
+                app:columnCount="2"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintVertical_bias="0.545">
+
+                <TextView
+                    android:id="@+id/textV_Medium"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/roboto"
+                    android:text="@string/Medium"
+                    android:textSize="@dimen/normal_text_size"
+                    style="@style/Theme.DPM555"
+                    app:layout_column="0"
+                    app:layout_row="0" />
+
+                <TextView
+                    android:id="@+id/textV_MediumValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/roboto"
+                    android:text="250 MKM"
+                    android:textSize="@dimen/normal_text_size"
+                    style="@style/Theme.DPM555"
+                    app:layout_column="1"
+                    app:layout_row="0" />
+
+                <TextView
+                    android:id="@+id/textV_Maximum"
+                    android:layout_width="120dp"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/roboto"
+                    android:text="@string/Maximum"
+                    android:textSize="@dimen/normal_text_size"
+                    style="@style/Theme.DPM555"
+                    app:layout_column="0"
+                    app:layout_row="1" />
+
+                <TextView
+                    android:id="@+id/textV_MaximumValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/roboto"
+                    android:text="290 MKM"
+                    android:textSize="@dimen/normal_text_size"
+                    style="@style/Theme.DPM555"
+                    app:layout_column="1"
+                    app:layout_row="1" />
+
+                <TextView
+                    android:id="@+id/textV_Minimum"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/roboto"
+                    android:text="@string/Minimum"
+                    android:textSize="@dimen/normal_text_size"
+                    style="@style/Theme.DPM555"
+                    app:layout_column="0"
+                    app:layout_row="2" />
+
+                <TextView
+                    android:id="@+id/textV_MinimumValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/roboto"
+                    android:text="200 MKM"
+                    android:textSize="@dimen/normal_text_size"
+                    style="@style/Theme.DPM555"
+                    app:layout_column="1"
+                    app:layout_row="2" />
+
+                <TextView
+                    android:id="@+id/textV_Count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/roboto"
+                    android:text="@string/Count"
+                    android:textSize="@dimen/normal_text_size"
+                    style="@style/Theme.DPM555"
+                    app:layout_column="0"
+                    app:layout_row="3" />
+
+                <TextView
+                    android:id="@+id/tView_Count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/roboto"
+                    android:text="8"
+                    android:textSize="@dimen/normal_text_size"
+                    style="@style/Theme.DPM555"
+                    app:layout_column="1"
+                    app:layout_row="3" />
+            </androidx.gridlayout.widget.GridLayout>
+
+            <Button
+                android:id="@+id/pB_ClearEasyMeasureList"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
+                android:layout_width="55dp"
+                android:layout_height="65dp"
+                android:layout_marginEnd="16dp"
+                android:fontFamily="@font/roboto"
+                android:textColor="@color/textColorPrimary"
+                android:textSize="@dimen/button_text_size"
+                app:backgroundTint="@color/windowsBackgroundColor"
+                app:icon="@drawable/del"
+                app:iconSize="30dp"
+                app:iconTint="@color/textColorPrimary"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <ListView
+            android:id="@+id/lView_Measure"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:divider="@null"
+            android:dividerHeight="5dp"
+            android:padding="5dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/constraintLayout2"
+            tools:ignore="MissingConstraints" />
+
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</FrameLayout>
+

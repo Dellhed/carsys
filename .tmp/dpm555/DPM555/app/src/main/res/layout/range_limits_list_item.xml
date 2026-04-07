@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/Layout"
+    android:layout_width="match_parent"
+    android:layout_height="74dp"
+    android:background="@drawable/rounded_items_ui"
+    android:padding="5dp">
+
+    <ImageView
+        android:id="@+id/view_MinIndicator"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_marginStart="5dp"
+        android:layout_marginTop="5dp"
+        android:background="@drawable/rounded_item_green_ui"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <TextView
+        android:id="@+id/tView_Label_0"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:fontFamily="@font/roboto"
+        android:text="@string/From"
+        android:textSize="@dimen/med_text_size"
+        app:layout_constraintBottom_toBottomOf="@+id/view_MinIndicator"
+        app:layout_constraintStart_toEndOf="@+id/view_MinIndicator"
+        app:layout_constraintTop_toTopOf="@+id/view_MinIndicator" />
+
+    <TextView
+        android:id="@+id/tView_RangeLimitsMin"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="5dp"
+        android:fontFamily="@font/roboto"
+        android:text="0"
+        android:textSize="@dimen/med_text_size"
+        app:layout_constraintBottom_toBottomOf="@+id/tView_Label_0"
+        app:layout_constraintStart_toEndOf="@+id/tView_Label_0"
+        app:layout_constraintTop_toTopOf="@+id/tView_Label_0" />
+
+    <TextView
+        android:id="@+id/tView_Label_1"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="5dp"
+        android:fontFamily="@font/roboto"
+        android:text="@string/to"
+        android:textSize="@dimen/med_text_size"
+        app:layout_constraintBottom_toBottomOf="@+id/tView_RangeLimitsMin"
+        app:layout_constraintStart_toEndOf="@+id/tView_RangeLimitsMin"
+        app:layout_constraintTop_toTopOf="@+id/tView_RangeLimitsMin" />
+
+    <TextView
+        android:id="@+id/tView_RangeLimitsMax"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="5dp"
+        android:fontFamily="@font/roboto"
+        android:text="69"
+        android:textSize="@dimen/med_text_size"
+        app:layout_constraintBottom_toBottomOf="@+id/tView_Label_1"
+        app:layout_constraintStart_toEndOf="@+id/tView_Label_1"
+        app:layout_constraintTop_toTopOf="@+id/tView_Label_1" />
+
+    <TextView
+        android:id="@+id/tView_Units"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="5dp"
+        android:fontFamily="@font/roboto"
+        android:text="МКМ"
+        android:textSize="@dimen/med_text_size"
+        app:layout_constraintBottom_toBottomOf="@+id/tView_RangeLimitsMax"
+        app:layout_constraintStart_toEndOf="@+id/tView_RangeLimitsMax"
+        app:layout_constraintTop_toTopOf="@+id/tView_RangeLimitsMax" />
+
+    <TextView
+        android:id="@+id/tView_Info"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/roboto"
+        android:text="Info"
+        android:textSize="@dimen/normal_text_size"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="@+id/view_MinIndicator"
+        app:layout_constraintTop_toBottomOf="@+id/tView_Label_0" />
+
+    <View
+        android:id="@+id/view_background"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="#00FFFFFF"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

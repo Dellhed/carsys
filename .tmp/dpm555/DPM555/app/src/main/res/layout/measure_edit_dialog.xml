@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:paddingRight="10dp"
+    android:paddingLeft="10dp"
+    android:paddingTop="0dp"
+    android:paddingBottom="0dp">
+
+    <TextView
+        android:id="@+id/tView_Title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/roboto"
+        android:padding="5dp"
+        android:text="@string/Editor"
+        android:textAlignment="center"
+        android:textSize="@dimen/title_windows_text_size"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <View
+        android:id="@+id/divider4"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_marginStart="5dp"
+        android:layout_marginEnd="5dp"
+        android:background="?android:attr/listDivider"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/tView_Title" />
+
+    <TextView
+        android:id="@+id/tView_DateTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="5dp"
+        android:layout_marginTop="5dp"
+        android:fontFamily="@font/roboto"
+        android:text="12:34:15"
+        android:textSize="@dimen/normal_text_size"
+        app:layout_constraintStart_toEndOf="@+id/view_RangeGreen"
+        app:layout_constraintTop_toBottomOf="@+id/divider4" />
+
+    <View
+        android:id="@+id/view_RangeGreen"
+        android:layout_width="15dp"
+        android:layout_height="15dp"
+        android:background="@drawable/tim"
+        app:layout_constraintBottom_toBottomOf="@+id/tView_DateTime"
+        app:layout_constraintEnd_toEndOf="@+id/view_MinIndicator"
+        app:layout_constraintStart_toStartOf="@+id/view_MinIndicator"
+        app:layout_constraintTop_toTopOf="@+id/tView_DateTime" />
+
+    <ImageView
+        android:id="@+id/view_MinIndicator"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="5dp"
+        android:src="@drawable/rounded_item_green_ui"
+        app:layout_constraintBottom_toBottomOf="@+id/tView_Value"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/tView_Value" />
+
+    <TextView
+        android:id="@+id/tView_Value"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="5dp"
+        android:layout_marginEnd="5dp"
+        android:fontFamily="@font/roboto_bold"
+        android:text="0.124"
+        android:textSize="32dp"
+        app:layout_constraintBottom_toTopOf="@+id/divider8"
+        app:layout_constraintEnd_toStartOf="@+id/tView_Unit"
+        app:layout_constraintStart_toEndOf="@+id/view_MinIndicator"
+        app:layout_constraintTop_toBottomOf="@+id/divider4" />
+
+    <TextView
+        android:id="@+id/tView_Unit"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="130dp"
+        android:layout_marginBottom="2dp"
+        android:fontFamily="@font/roboto_bold"
+        android:text="MKM"
+        android:textSize="@dimen/normal_text_size"
+        app:layout_constraintBottom_toBottomOf="@+id/tView_Value"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <TextView
+        android:id="@+id/tView_BaseMaterial"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="180dp"
+        android:layout_marginTop="35dp"
+        android:fontFamily="@font/roboto"
+        android:text="ЧЕРНЫЙ МЕТАЛЛ"
+        android:textSize="@dimen/min_text_size"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/divider4"
+        tools:ignore="MissingConstraints" />
+
+    <TextView
+        android:id="@+id/tView_ExtMaterial"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/roboto"
+        android:text="МАГНИТНАЯ ШПАТЛЕВКА"
+        android:textSize="@dimen/min_text_size"
+        app:layout_constraintStart_toStartOf="@+id/tView_BaseMaterial"
+        app:layout_constraintTop_toBottomOf="@+id/tView_BaseMaterial" />
+
+    <View
+        android:id="@+id/divider8"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_marginStart="5dp"
+        android:layout_marginTop="5dp"
+        android:layout_marginEnd="5dp"
+        android:background="?android:attr/listDivider"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/tView_ExtMaterial" />
+
+    <EditText
+        android:id="@+id/eText_Note"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="10dp"
+        android:ems="10"
+        android:fontFamily="@font/roboto_bold"
+        android:hint="@string/Notes"
+        android:maxLength="128"
+        android:padding="20dp"
+        android:textAlignment="textStart"
+        android:textSize="@dimen/input_text_size"
+        android:inputType="text|textCapSentences"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/divider8" />
+
+    <Button
+        android:id="@+id/pB_Ok"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
+        android:layout_width="wrap_content"
+        android:layout_height="51dp"
+        android:layout_margin="8dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="124dp"
+        android:layout_weight="1"
+        android:fontFamily="@font/roboto"
+        android:textSize="@dimen/button_text_size"
+        android:text="@string/Save"
+        android:textColor="@color/textColorPrimary"
+        app:backgroundTint="@color/windowsBackgroundColor"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/eText_Note"
+        app:layout_constraintVertical_bias="0.0" />
+    <Button
+        android:id="@+id/pB_Cancel"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
+        android:layout_width="wrap_content"
+        android:layout_height="51dp"
+        android:layout_margin="8dp"
+        android:layout_marginTop="10dp"
+        android:layout_weight="1"
+        android:fontFamily="@font/roboto"
+        android:textSize="@dimen/button_text_size"
+        android:text="@string/Cancel"
+        android:textColor="@color/textColorPrimary"
+        app:backgroundTint="@color/windowsBackgroundColor"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@+id/pB_Ok"
+        app:layout_constraintTop_toBottomOf="@+id/eText_Note" />
+
+
+    <Button
+        android:id="@+id/pB_Clear"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
+        android:layout_width="wrap_content"
+        android:layout_height="51dp"
+        android:layout_margin="8dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:fontFamily="@font/roboto"
+        android:textSize="@dimen/button_text_size"
+        android:text="@string/Clear"
+        android:textColor="@color/red"
+        app:backgroundTint="@color/windowsBackgroundColor"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/eText_Note" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

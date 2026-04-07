@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:context=".ExpertEditActivity">
+
+    <Button
+        android:id="@+id/pB_Back"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="4dp"
+        android:insetLeft="3dp"
+        android:insetRight="3dp"
+        android:onClick="onClick_pB_Back"
+        android:padding="4dp"
+        android:paddingStart="4dp"
+        android:paddingLeft="4dp"
+        android:paddingTop="4dp"
+        android:paddingRight="4dp"
+        android:paddingBottom="4dp"
+        android:fontFamily="@font/roboto"
+        app:icon="@drawable/back"
+        app:iconSize="24dp"
+        app:iconTint="@color/textColorPrimary"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:strokeWidth="0dp" />
+
+    <TextView
+        android:id="@+id/tView_SettingCompany_Title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/Expert"
+        android:textSize="@dimen/title_windows_text_size"
+        android:fontFamily="@font/roboto"
+        app:layout_constraintBottom_toBottomOf="@+id/pB_Back"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/pB_Back" />
+
+
+    <ImageView
+        android:id="@+id/iView_Avatar"
+        android:layout_width="120dp"
+        android:layout_height="120dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/rounded_items_2_ui"
+        android:onClick="onClick_iView_Avatar"
+        android:padding="5dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/pB_Back" />
+
+    <TextView
+        android:id="@+id/tView_LabelName"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="5dp"
+        android:layout_marginTop="10dp"
+        android:paddingLeft="5dp"
+        android:paddingRight="5dp"
+        android:text="@string/Name"
+        android:textSize="@dimen/normal_text_size"
+        android:fontFamily="@font/roboto"
+        app:layout_constraintStart_toStartOf="@+id/tEdit_Name"
+        app:layout_constraintTop_toBottomOf="@+id/iView_Avatar" />
+
+    <EditText
+        android:id="@+id/tEdit_Name"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/rounded_items_2_ui"
+        android:fontFamily="@font/roboto"
+        android:inputType="text|textCapWords"
+        android:maxLength="20"
+        android:maxLines="2"
+        android:padding="5dp"
+        android:textAlignment="center"
+        android:textSize="@dimen/input_text_size"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.0"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/tView_LabelName" />
+
+    <TextView
+        android:id="@+id/tView_LabelPosition"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="5dp"
+        android:layout_marginTop="10dp"
+        android:text="@string/Position"
+        android:textSize="@dimen/normal_text_size"
+        android:fontFamily="@font/roboto"
+        app:layout_constraintStart_toStartOf="@+id/tEdit_Position"
+        app:layout_constraintTop_toBottomOf="@+id/tEdit_Name" />
+
+    <EditText
+        android:id="@+id/tEdit_Position"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/rounded_items_2_ui"
+        android:inputType="text|textCapWords"
+        android:maxLength="20"
+        android:maxLines="2"
+        android:padding="5dp"
+        android:textAlignment="center"
+        android:textSize="@dimen/input_text_size"
+        android:fontFamily="@font/roboto"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/tView_LabelPosition" />
+
+    <Button
+        android:id="@+id/pB_SaveExpert"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
+        android:layout_width="125dp"
+        android:layout_height="61dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="5dp"
+        android:onClick="onClick_pB_SaveExpert"
+        android:paddingLeft="15dp"
+        android:paddingRight="15dp"
+        android:textSize="@dimen/button_text_size"
+        android:text="@string/Save"
+        android:fontFamily="@font/roboto"
+        android:textColor="@color/textColorPrimary"
+        app:backgroundTint="@color/windowsBackgroundColor"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <Button
+        android:id="@+id/pB_DeleteExpert"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
+        android:layout_width="125dp"
+        android:layout_height="61dp"
+        android:layout_marginStart="10dp"
+        android:layout_marginBottom="5dp"
+        android:onClick="onClick_pB_DeleteExpert"
+        android:paddingLeft="15dp"
+        android:paddingRight="15dp"
+        android:textSize="@dimen/button_text_size"
+        android:text="@string/Delete"
+        android:fontFamily="@font/roboto"
+        android:textColor="@color/red"
+        app:backgroundTint="@color/windowsBackgroundColor"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

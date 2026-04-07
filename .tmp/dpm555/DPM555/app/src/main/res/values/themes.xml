@@ -1,0 +1,10 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Base.Theme.DPM555" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Настройте свою световую тему здесь. -->
+    </style>
+
+    <style name="Theme.DPM555" parent="Base.Theme.DPM555"
+        />
+
+</resources>

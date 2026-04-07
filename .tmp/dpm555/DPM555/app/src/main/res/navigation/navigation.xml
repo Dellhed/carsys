@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/navigation"
+    app:startDestination="@id/navigation_home">
+
+    <fragment
+        android:id="@+id/navigation_home"
+        android:name="ru.carsys.dpm_555.HomeFragment"
+        android:label="@string/Home"
+        tools:layout="@layout/fragment_home">
+    </fragment>
+    <fragment
+        android:id="@+id/navigation_report"
+        android:name="ru.carsys.dpm_555.ReportFragment"
+        android:label="@string/Report"
+        tools:layout="@layout/fragment_report">
+    </fragment>
+    <fragment
+        android:id="@+id/navigation_archive"
+        android:name="ru.carsys.dpm_555.ArchiveFragment"
+        android:label="@string/Archive"
+        tools:layout="@layout/fragment_archive">
+    </fragment>
+    <fragment
+        android:id="@+id/navigation_setting"
+        android:name="ru.carsys.dpm_555.SettingFragment"
+        android:label="@string/Setting"
+        tools:layout="@layout/fragment_setting">
+    </fragment>
+</navigation>

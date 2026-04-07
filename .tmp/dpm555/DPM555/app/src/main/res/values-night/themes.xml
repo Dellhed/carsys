@@ -1,0 +1,9 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Base.Theme.DPM555" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Настройте свою темную тему здесь. -->
+        <item name="colorPrimary">@color/primaryDark</item>
+        <item name="android:textColorPrimary">@color/white</item>
+    </style>
+
+</resources>
