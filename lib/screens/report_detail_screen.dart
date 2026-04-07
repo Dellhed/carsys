@@ -17,20 +17,20 @@ class ReportDetailScreen extends StatelessWidget {
 
   bool get _isEnglish => language == AppLanguage.english;
 
-  String get _title => _isEnglish ? 'Report card' : 'Карточка отчета';
-  String get _vehicle => _isEnglish ? 'Vehicle' : 'Автомобиль';
-  String get _company => _isEnglish ? 'Company' : 'Компания';
-  String get _expert => _isEnglish ? 'Expert' : 'Эксперт';
-  String get _device => _isEnglish ? 'Device' : 'Устройство';
-  String get _owner => _isEnglish ? 'Owner' : 'Владелец';
-  String get _phone => _isEnglish ? 'Phone' : 'Телефон';
-  String get _plate => _isEnglish ? 'Plate' : 'Гос. номер';
+  String get _title => _isEnglish ? 'Report card' : '\u041a\u0430\u0440\u0442\u043e\u0447\u043a\u0430 \u043e\u0442\u0447\u0435\u0442\u0430';
+  String get _vehicle => _isEnglish ? 'Vehicle' : '\u0410\u0432\u0442\u043e\u043c\u043e\u0431\u0438\u043b\u044c';
+  String get _company => _isEnglish ? 'Company' : '\u041a\u043e\u043c\u043f\u0430\u043d\u0438\u044f';
+  String get _expert => _isEnglish ? 'Expert' : '\u042d\u043a\u0441\u043f\u0435\u0440\u0442';
+  String get _device => _isEnglish ? 'Device' : '\u0423\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u043e';
+  String get _owner => _isEnglish ? 'Owner' : '\u0412\u043b\u0430\u0434\u0435\u043b\u0435\u0446';
+  String get _phone => _isEnglish ? 'Phone' : '\u0422\u0435\u043b\u0435\u0444\u043e\u043d';
+  String get _plate => _isEnglish ? 'Plate' : '\u0413\u043e\u0441. \u043d\u043e\u043c\u0435\u0440';
   String get _vin => 'VIN';
-  String get _year => _isEnglish ? 'Year' : 'Год';
-  String get _color => _isEnglish ? 'Color' : 'Цвет';
-  String get _mileage => _isEnglish ? 'Mileage' : 'Пробег';
-  String get _comment => _isEnglish ? 'Comment' : 'Комментарий';
-  String get _measurements => _isEnglish ? 'Measurements by part' : 'Замеры по элементам';
+  String get _year => _isEnglish ? 'Year' : '\u0413\u043e\u0434';
+  String get _color => _isEnglish ? 'Color' : '\u0426\u0432\u0435\u0442';
+  String get _mileage => _isEnglish ? 'Mileage' : '\u041f\u0440\u043e\u0431\u0435\u0433';
+  String get _comment => _isEnglish ? 'Comment' : '\u041a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0439';
+  String get _measurements => _isEnglish ? 'Measurements by part' : '\u0417\u0430\u043c\u0435\u0440\u044b \u043f\u043e \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u0430\u043c';
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +38,7 @@ class ReportDetailScreen extends StatelessWidget {
     final bool isDark = theme.brightness == Brightness.dark;
     final Map<String, List<ReportMeasurementRecord>> grouped =
         <String, List<ReportMeasurementRecord>>{};
+
     for (final ReportMeasurementRecord item in report.measurements) {
       grouped.putIfAbsent(item.partLabel, () => <ReportMeasurementRecord>[]).add(item);
     }
@@ -149,6 +150,7 @@ class _InfoCard extends StatelessWidget {
     final Color cardColor = isDark ? const Color(0xFF1B2027) : Colors.white;
     final Color secondary =
         isDark ? const Color(0xFF96A0AD) : const Color(0xFF6B7280);
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -164,16 +166,18 @@ class _InfoCard extends StatelessWidget {
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
-          ...lines.map((String line) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  line,
-                  style: TextStyle(
-                    color: secondary,
-                    fontWeight: FontWeight.w600,
-                  ),
+          ...lines.map(
+            (String line) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                line,
+                style: TextStyle(
+                  color: secondary,
+                  fontWeight: FontWeight.w600,
                 ),
-              )),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -198,11 +202,11 @@ class _MeasurementsByPartCard extends StatelessWidget {
     final Color cardColor = isDark ? const Color(0xFF1B2027) : Colors.white;
     final Color secondary =
         isDark ? const Color(0xFF96A0AD) : const Color(0xFF6B7280);
-    final List<ReportMeasurementRecord> sorted = List<ReportMeasurementRecord>.from(
-      records,
-    )..sort((ReportMeasurementRecord a, ReportMeasurementRecord b) {
-        return a.pointNumber.compareTo(b.pointNumber);
-      });
+    final List<ReportMeasurementRecord> sorted =
+        List<ReportMeasurementRecord>.from(records)
+          ..sort((ReportMeasurementRecord a, ReportMeasurementRecord b) {
+            return a.pointNumber.compareTo(b.pointNumber);
+          });
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -252,7 +256,10 @@ class _MeasurementsByPartCard extends StatelessWidget {
                         ),
                         Text(
                           item.statusMessage,
-                          style: TextStyle(color: secondary, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            color: secondary,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
@@ -265,10 +272,10 @@ class _MeasurementsByPartCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  Color _colorFromHex(String hex) {
-    final String normalized = hex.replaceFirst('#', '');
-    final String value = normalized.length == 6 ? 'FF$normalized' : normalized;
-    return Color(int.parse(value, radix: 16));
-  }
+Color _colorFromHex(String colorHex) {
+  final String normalized = colorHex.replaceAll('#', '');
+  final String value = normalized.length == 6 ? 'FF$normalized' : normalized;
+  return Color(int.parse(value, radix: 16));
 }

@@ -483,10 +483,8 @@ class _AppShellState extends State<AppShell> {
         ),
         createdAt: DateTime.now(),
         measurements: const <ReportMeasurementRecord>[],
-        selectedPartId: template.parts.first.id,
-        selectedPointId: template.parts.first.points.isEmpty
-            ? null
-            : template.parts.first.points.first.id,
+        selectedPartId: null,
+        selectedPointId: null,
       );
       _currentIndex = 1;
     });
@@ -501,10 +499,16 @@ class _AppShellState extends State<AppShell> {
       (ReportPartTemplate item) => item.id == partId,
       orElse: () => session.template.parts.first,
     );
+    final ReportPointTemplate? nextPoint = part.points.cast<ReportPointTemplate?>().firstWhere(
+      (ReportPointTemplate? item) => item != null && !session.measurements.any(
+        (ReportMeasurementRecord record) => record.pointId == item.id,
+      ),
+      orElse: () => part.points.isEmpty ? null : part.points.first,
+    );
     setState(() {
       _activeSession = session.copyWith(
         selectedPartId: part.id,
-        selectedPointId: part.points.isEmpty ? null : part.points.first.id,
+        selectedPointId: nextPoint?.id,
       );
     });
   }

@@ -41,4 +41,5 @@ flutter:
     - assets/data/
     - assets/icons/
     - assets/pngs/
+    - assets/report_schemes/
     - assets/sounds/
