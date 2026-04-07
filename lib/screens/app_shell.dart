@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app_settings.dart';
 import '../models/app_models.dart';
+import '../services/thickness_gauge_service.dart';
 import 'archive_screen.dart';
 import 'home_screen.dart';
 import 'report_screen.dart';
@@ -30,7 +30,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  final Random _random = Random();
+  final ThicknessGaugeService _gaugeService = ThicknessGaugeService();
   int _currentIndex = 0;
   HomeScreenState _homeState = HomeScreenState.disconnected;
   bool _showRangeBoundaries = false;
@@ -49,7 +49,8 @@ class _AppShellState extends State<AppShell> {
   late DeviceSnapshot _deviceSnapshot;
   ReportDraft _draft = const ReportDraft();
   final List<ArchivedReport> _reports = <ArchivedReport>[];
-  Timer? _connectTimer;
+  int _lastHandledMeasurementSequence = 0;
+  String? _lastErrorMessage;
 
   @override
   void initState() {
@@ -63,16 +64,18 @@ class _AppShellState extends State<AppShell> {
     _companies = _buildCompanies();
     _experts = _buildExperts();
     _deviceSnapshot = const DeviceSnapshot(
-      serialNumber: '#2345',
-      batteryVoltage: '2.85',
+      serialNumber: '--',
+      batteryVoltage: '--',
       modeLabel: 'AUTO',
-      turboEnabled: true,
+      turboEnabled: false,
       continuousEnabled: false,
     );
     _draft = ReportDraft(
       company: _companies.first.name,
       expert: _experts.first.name,
     );
+    _gaugeService.addListener(_handleGaugeChanged);
+    unawaited(_gaugeService.initialize());
   }
 
   @override
@@ -166,24 +169,97 @@ class _AppShellState extends State<AppShell> {
     return _unit == AppUnit.millimeters ? strings.unitMm : strings.unitMkm;
   }
 
-  MeasurementData _buildMeasurement(AppStrings strings, {required int index}) {
-    final double valueMm = 0.110 + (_random.nextDouble() * 0.68);
-    final String valueText = valueMm.toStringAsFixed(3);
+  bool get _displayInMillimeters => _unit == AppUnit.millimeters;
+
+  MeasurementData _buildMeasurement(
+    AppStrings strings, {
+    required int microns,
+    required int flags,
+    required DateTime timestamp,
+  }) {
+    final bool isPutty = (flags & 0x04) == 0x04;
+    final bool isZinc = (flags & 0x08) == 0x08;
+    final bool isFe = (flags & 0x02) == 0x02;
+    final bool isNfe = (flags & 0x01) == 0x01;
     return MeasurementData(
-      value: valueText,
-      metalType: index.isEven ? strings.homeMetalBlackZinc : strings.homeMetalBlack,
+      microns: microns,
+      metalType: isPutty
+          ? strings.homeMagneticFiller
+          : (isZinc ? strings.homeMetalBlackZinc : strings.homeMetalBlack),
       warning: strings.homeWarning,
       timestamp:
-          '${(12 + index).toString().padLeft(2, '0')}:${(15 + index * 3).toString().padLeft(2, '0')}:12',
-      date: '28.03.2026',
-      itemValue: valueText,
-      itemTitle: strings.homeMetalBlack,
-      itemSubtitle: index.isEven
+          '${timestamp.hour.toString().padLeft(2, '0')}:${timestamp.minute.toString().padLeft(2, '0')}:${timestamp.second.toString().padLeft(2, '0')}',
+      date:
+          '${timestamp.day.toString().padLeft(2, '0')}.${timestamp.month.toString().padLeft(2, '0')}.${timestamp.year}',
+      itemTitle: isFe
+          ? 'FE'
+          : (isNfe ? 'NFE' : strings.homeMetalBlack),
+      itemSubtitle: isPutty
           ? strings.homeMagneticFiller
-          : strings.homeMetalBlackZinc,
+          : (isZinc ? strings.homeMetalBlackZinc : strings.homeMetalBlack),
       inRangeMessage: strings.homeInRange,
       criticalMessage: strings.homeCritical,
     );
+  }
+
+  MeasurementData _placeholderMeasurement(AppStrings strings) {
+    return _buildMeasurement(
+      strings,
+      microns: 0,
+      flags: 0,
+      timestamp: DateTime.now(),
+    );
+  }
+
+  void _handleGaugeChanged() {
+    if (!mounted) {
+      return;
+    }
+
+    final AppStrings strings = AppStrings.of(widget.language);
+    final HomeScreenState nextState = switch (_gaugeService.connectionState) {
+      ThicknessGaugeConnectionState.connected => HomeScreenState.connected,
+      ThicknessGaugeConnectionState.connecting ||
+      ThicknessGaugeConnectionState.scanning => HomeScreenState.connecting,
+      ThicknessGaugeConnectionState.disconnected => HomeScreenState.disconnected,
+    };
+
+    setState(() {
+      _homeState = nextState;
+      _deviceSnapshot = DeviceSnapshot(
+        serialNumber: _gaugeService.serialNumber.isEmpty
+            ? '--'
+            : _gaugeService.serialNumber,
+        batteryVoltage: _gaugeService.batteryVoltage.isEmpty
+            ? '--'
+            : _gaugeService.batteryVoltage,
+        modeLabel: _gaugeService.modeLabel,
+        turboEnabled: _gaugeService.turboEnabled,
+        continuousEnabled: _gaugeService.continuousEnabled,
+      );
+
+      if (_gaugeService.lastMeasurementMicrons != null &&
+          _gaugeService.measurementSequence != _lastHandledMeasurementSequence) {
+        _lastHandledMeasurementSequence = _gaugeService.measurementSequence;
+        _measurements.insert(
+          0,
+          _buildMeasurement(
+            strings,
+            microns: _gaugeService.lastMeasurementMicrons!,
+            flags: _gaugeService.lastMeasurementFlags,
+            timestamp: DateTime.now(),
+          ),
+        );
+      }
+    });
+
+    final String? error = _gaugeService.errorMessage;
+    if (error != null && error.isNotEmpty && error != _lastErrorMessage) {
+      _lastErrorMessage = error;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
+    }
   }
 
   void _deleteMeasurement(int index) {
@@ -196,23 +272,10 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _startConnectionFlow() {
-    if (_homeState != HomeScreenState.disconnected) {
+    if (_homeState == HomeScreenState.connecting) {
       return;
     }
-
-    setState(() {
-      _homeState = HomeScreenState.connecting;
-    });
-
-    _connectTimer?.cancel();
-    _connectTimer = Timer(const Duration(seconds: 2), () {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _homeState = HomeScreenState.connected;
-      });
-    });
+    unawaited(_gaugeService.connect());
   }
 
   void _openRangeBoundaries() {
@@ -342,15 +405,20 @@ class _AppShellState extends State<AppShell> {
     }
     if (_homeState == HomeScreenState.disconnected) {
       _startConnectionFlow();
+      return;
     } else if (_homeState == HomeScreenState.connecting) {
       return;
     }
 
     final AppStrings strings = AppStrings.of(widget.language);
-    final MeasurementData measurement = _buildMeasurement(
-      strings,
-      index: _measurements.length + 1,
-    );
+    if (_measurements.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings.homeNoMeasurementsHint)),
+      );
+      return;
+    }
+
+    final MeasurementData measurement = _measurements.first;
     final int reportId = _reports.length + 1;
     final ArchivedReport report = ArchivedReport(
       id: reportId,
@@ -361,23 +429,14 @@ class _AppShellState extends State<AppShell> {
       company: _draft.company!,
       expert: _draft.expert!,
       createdAt: DateTime.now(),
-      measurementCount: _measurements.length + 1,
-      lastValueMm: double.tryParse(measurement.value) ?? 0,
+      measurementCount: _measurements.length,
+      lastValueMm: measurement.microns / 1000,
       statusMessage: measurement.statusMessage,
     );
 
     setState(() {
-      _homeState = HomeScreenState.connected;
-      _measurements.insert(0, measurement);
       _reports.insert(0, report);
       _currentIndex = 0;
-      _deviceSnapshot = DeviceSnapshot(
-        serialNumber: _deviceSnapshot.serialNumber,
-        batteryVoltage: (2.7 + _random.nextDouble() * 0.3).toStringAsFixed(2),
-        modeLabel: _random.nextBool() ? 'AUTO' : 'FE',
-        turboEnabled: _random.nextBool(),
-        continuousEnabled: _random.nextBool(),
-      );
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -387,7 +446,8 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
-    _connectTimer?.cancel();
+    _gaugeService.removeListener(_handleGaugeChanged);
+    _gaugeService.dispose();
     super.dispose();
   }
 
@@ -401,10 +461,12 @@ class _AppShellState extends State<AppShell> {
         state: _homeState,
         language: widget.language,
         unitLabel: _unitLabel(strings),
+        displayInMillimeters: _displayInMillimeters,
         showStatistics: _showStatistics,
+        deviceSnapshot: _deviceSnapshot,
         measurement: _measurements.isNotEmpty
             ? _measurements.first
-            : _buildMeasurement(strings, index: 0),
+            : _placeholderMeasurement(strings),
         measurements: _measurements,
         onConnectPressed: _startConnectionFlow,
         onDeleteMeasurement: _deleteMeasurement,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_settings.dart';
+import '../models/app_models.dart';
 
 enum HomeScreenState {
   connecting,
@@ -14,7 +15,9 @@ class HomeScreen extends StatelessWidget {
     required this.state,
     required this.language,
     required this.unitLabel,
+    required this.displayInMillimeters,
     required this.showStatistics,
+    required this.deviceSnapshot,
     this.measurement,
     this.measurements = const <MeasurementData>[],
     this.onConnectPressed,
@@ -25,7 +28,9 @@ class HomeScreen extends StatelessWidget {
   final HomeScreenState state;
   final AppLanguage language;
   final String unitLabel;
+  final bool displayInMillimeters;
   final bool showStatistics;
+  final DeviceSnapshot deviceSnapshot;
   final MeasurementData? measurement;
   final List<MeasurementData> measurements;
   final VoidCallback? onConnectPressed;
@@ -39,7 +44,8 @@ class HomeScreen extends StatelessWidget {
     final bool isDark = theme.brightness == Brightness.dark;
 
     final String valueText = switch (state) {
-      HomeScreenState.connected => measurement?.value ?? '3.023',
+      HomeScreenState.connected =>
+        measurement?.formatValue(displayInMillimeters) ?? '0.000',
       HomeScreenState.connecting => '0.000',
       HomeScreenState.disconnected => '- - - -',
     };
@@ -73,6 +79,7 @@ class HomeScreen extends StatelessWidget {
                 title: strings.homeAuto,
                 mutedColor: mutedColor,
                 activeColor: textColor,
+                deviceSnapshot: deviceSnapshot,
               ),
             ),
             const SizedBox(height: 26),
@@ -138,6 +145,7 @@ class HomeScreen extends StatelessWidget {
                     strings: strings,
                     isDark: isDark,
                     unitLabel: unitLabel,
+                    displayInMillimeters: displayInMillimeters,
                     showStatistics: showStatistics,
                     onActionPressed: onActionPressed,
                     onDeleteMeasurement: onDeleteMeasurement,
@@ -158,33 +166,34 @@ class HomeScreen extends StatelessWidget {
 
 class MeasurementData {
   const MeasurementData({
-    required this.value,
+    required this.microns,
     required this.metalType,
     required this.warning,
     required this.timestamp,
     required this.date,
-    required this.itemValue,
     required this.itemTitle,
     required this.itemSubtitle,
     required this.inRangeMessage,
     required this.criticalMessage,
   });
 
-  final String value;
+  final int microns;
   final String metalType;
   final String warning;
   final String timestamp;
   final String date;
-  final String itemValue;
   final String itemTitle;
   final String itemSubtitle;
   final String inRangeMessage;
   final String criticalMessage;
 
-  double get micronsValue {
-    final double normalizedValue =
-        double.tryParse(value.replaceAll(',', '.')) ?? 0;
-    return normalizedValue * 1000;
+  double get micronsValue => microns.toDouble();
+
+  String formatValue(bool displayInMillimeters) {
+    if (displayInMillimeters) {
+      return (microns / 1000).toStringAsFixed(3);
+    }
+    return microns.toString();
   }
 
   _MeasurementZone get _zone {
@@ -233,12 +242,14 @@ class _TopStatusRow extends StatelessWidget {
     required this.title,
     required this.mutedColor,
     required this.activeColor,
+    required this.deviceSnapshot,
   });
 
   final HomeScreenState state;
   final String title;
   final Color mutedColor;
   final Color activeColor;
+  final DeviceSnapshot deviceSnapshot;
 
   @override
   Widget build(BuildContext context) {
@@ -266,7 +277,7 @@ class _TopStatusRow extends StatelessWidget {
         _TopStatusIcon(icon: Icons.bluetooth, color: connectionColor),
         const SizedBox(width: 8),
         Text(
-          '#2345',
+          deviceSnapshot.serialNumber,
           style: TextStyle(
             color: connectionColor,
             fontSize: 14,
@@ -277,7 +288,7 @@ class _TopStatusRow extends StatelessWidget {
         _TopStatusIcon(icon: Icons.battery_std, color: connectionColor),
         const SizedBox(width: 4),
         Text(
-          '2.85',
+          deviceSnapshot.batteryVoltage,
           style: TextStyle(
             color: connectionColor,
             fontSize: 14,
@@ -430,6 +441,7 @@ class _MeasurementContent extends StatelessWidget {
     required this.strings,
     required this.isDark,
     required this.unitLabel,
+    required this.displayInMillimeters,
     required this.showStatistics,
     this.onActionPressed,
     this.onDeleteMeasurement,
@@ -440,6 +452,7 @@ class _MeasurementContent extends StatelessWidget {
   final AppStrings strings;
   final bool isDark;
   final String unitLabel;
+  final bool displayInMillimeters;
   final bool showStatistics;
   final VoidCallback? onActionPressed;
   final ValueChanged<int>? onDeleteMeasurement;
@@ -493,6 +506,7 @@ class _MeasurementContent extends StatelessWidget {
                 strings: strings,
                 measurements: measurements,
                 unitLabel: unitLabel,
+                displayInMillimeters: displayInMillimeters,
                 isDark: isDark,
               ),
             ),
@@ -567,6 +581,7 @@ class _MeasurementContent extends StatelessWidget {
                           data: measurements[index],
                           isDark: isDark,
                           unitLabel: unitLabel,
+                          displayInMillimeters: displayInMillimeters,
                           onDelete: onDeleteMeasurement == null
                               ? null
                               : () => onDeleteMeasurement!(index),
@@ -588,19 +603,26 @@ class _StatisticsCard extends StatelessWidget {
     required this.strings,
     required this.measurements,
     required this.unitLabel,
+    required this.displayInMillimeters,
     required this.isDark,
   });
 
   final AppStrings strings;
   final List<MeasurementData> measurements;
   final String unitLabel;
+  final bool displayInMillimeters;
   final bool isDark;
 
   List<double> get _values => measurements
       .map((MeasurementData item) => item.micronsValue)
       .toList(growable: false);
 
-  String _format(double value) => (value / 1000).toStringAsFixed(3);
+  String _format(double value) {
+    if (displayInMillimeters) {
+      return (value / 1000).toStringAsFixed(3);
+    }
+    return value.round().toString();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -898,6 +920,7 @@ class _SwipeableMeasurementCard extends StatefulWidget {
     required this.data,
     required this.isDark,
     required this.unitLabel,
+    required this.displayInMillimeters,
     this.onDelete,
   });
 
@@ -905,6 +928,7 @@ class _SwipeableMeasurementCard extends StatefulWidget {
   final MeasurementData data;
   final bool isDark;
   final String unitLabel;
+  final bool displayInMillimeters;
   final VoidCallback? onDelete;
 
   @override
@@ -1029,7 +1053,7 @@ class _SwipeableMeasurementCardState extends State<_SwipeableMeasurementCard> {
                         ),
                         const SizedBox(width: 10),
                         Text(
-                          widget.data.itemValue,
+                          widget.data.formatValue(widget.displayInMillimeters),
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
