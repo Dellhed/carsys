@@ -16,6 +16,7 @@ import 'report_detail_screen.dart';
 import 'report_measurement_screen.dart';
 import 'report_screen.dart';
 import 'settings_screen.dart';
+import 'settings_tools_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -52,12 +53,9 @@ class _AppShellState extends State<AppShell> {
   List<ReportBrand> _brands = <ReportBrand>[];
   List<CarBodyOption> _bodies = <CarBodyOption>[];
   List<ReportBodyTemplate> _bodyTemplates = <ReportBodyTemplate>[];
-  final List<NamedOption> _companies = const <NamedOption>[
-    NamedOption('Expert company'),
-  ];
-  final List<NamedOption> _experts = const <NamedOption>[
-    NamedOption('Ivan Ivanov'),
-  ];
+  final List<NamedOption> _companies = <NamedOption>[NamedOption('Expert company')];
+  final List<NamedOption> _experts = <NamedOption>[NamedOption('Ivan Ivanov')];
+  final List<String> _debugLog = <String>[];
   late DeviceSnapshot _deviceSnapshot;
   ReportDraft _draft = const ReportDraft();
   final List<ArchivedReport> _reports = <ArchivedReport>[];
@@ -221,12 +219,23 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  void _appendDebugLog(String message) {
+    final DateTime now = DateTime.now();
+    final String line =
+        '[${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}] $message';
+    _debugLog.insert(0, line);
+    if (_debugLog.length > 300) {
+      _debugLog.removeRange(300, _debugLog.length);
+    }
+  }
+
   void _handleGaugeChanged() {
     if (!mounted) {
       return;
     }
 
     final AppStrings strings = AppStrings.of(widget.language);
+    final HomeScreenState previousState = _homeState;
     final HomeScreenState nextState = switch (_gaugeService.connectionState) {
       ThicknessGaugeConnectionState.connected => HomeScreenState.connected,
       ThicknessGaugeConnectionState.connecting ||
@@ -274,9 +283,14 @@ class _AppShellState extends State<AppShell> {
     }
     _lastNotifiedHomeState = nextState;
 
+    if (previousState != nextState) {
+      _appendDebugLog('connection_state=${nextState.name}');
+    }
+
     final String? error = _gaugeService.errorMessage;
     if (error != null && error.isNotEmpty && error != _lastErrorMessage) {
       _lastErrorMessage = error;
+      _appendDebugLog('error=$error');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error)),
       );
@@ -488,6 +502,7 @@ class _AppShellState extends State<AppShell> {
       );
       _currentIndex = 1;
     });
+    _appendDebugLog('report_session_started id=$reportId');
   }
 
   void _selectSessionPart(String partId) {
@@ -523,7 +538,7 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  void _captureSessionMeasurement() {
+  void _captureSessionMeasurement({String note = ''}) {
     final ActiveReportSession? session = _activeSession;
     final AppStrings strings = AppStrings.of(widget.language);
     if (session == null || session.selectedPartId == null || session.selectedPointId == null) {
@@ -558,6 +573,7 @@ class _AppShellState extends State<AppShell> {
       statusMessage: live.statusMessage,
       colorHex: _colorToHex(live.statusBackgroundColor),
       measuredAt: DateTime.now(),
+      note: note,
     );
     final List<ReportMeasurementRecord> updated =
         List<ReportMeasurementRecord>.from(session.measurements);
@@ -580,6 +596,7 @@ class _AppShellState extends State<AppShell> {
         selectedPointId: remaining.isEmpty ? point.id : remaining.first.id,
       );
     });
+    _appendDebugLog('point_saved ${part.id}/${point.id} value=${record.valueMicrons}');
   }
 
   void _finishSession() {
@@ -608,11 +625,119 @@ class _AppShellState extends State<AppShell> {
       _activeSession = null;
       _currentIndex = 2;
     });
+    _appendDebugLog('report_finished id=${report.id}');
+  }
+
+  Future<void> _captureWithNoteDialog() async {
+    final AppStrings strings = AppStrings.of(widget.language);
+    if (_gaugeService.lastMeasurementMicrons == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings.homeNoMeasurementsHint)),
+      );
+      return;
+    }
+    final int microns = _gaugeService.lastMeasurementMicrons!;
+    final String valueDisplay = _displayInMillimeters
+        ? '${(microns / 1000).toStringAsFixed(3)} ${strings.unitMm}'
+        : '$microns ${strings.unitMkm}';
+    final String metalLabel = _buildMeasurement(
+      strings,
+      microns: microns,
+      flags: _gaugeService.lastMeasurementFlags,
+      timestamp: DateTime.now(),
+    ).statusMessage;
+    final String? note =
+        await _showNoteDialog(valueDisplay, metalLabel, strings);
+    if (note == null) {
+      return;
+    }
+    _captureSessionMeasurement(note: note);
+  }
+
+  Future<String?> _showNoteDialog(
+    String valueLabel,
+    String statusMessage,
+    AppStrings strings,
+  ) async {
+    final TextEditingController ctrl = TextEditingController();
+    String? resultNote;
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) {
+        return AlertDialog(
+          title: Text(strings.reportNoteLabel),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                valueLabel,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                statusMessage,
+                style: const TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: ctrl,
+                decoration: InputDecoration(
+                  hintText: strings.reportNoteHint,
+                  border: const OutlineInputBorder(),
+                ),
+                maxLines: 2,
+                textCapitalization: TextCapitalization.sentences,
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () {
+                resultNote = null;
+                Navigator.pop(ctx);
+              },
+              child: Text(strings.cancel),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                resultNote = ctrl.text;
+                Navigator.pop(ctx);
+              },
+              child: Text(strings.save),
+            ),
+          ],
+        );
+      },
+    );
+    ctrl.dispose();
+    return resultNote;
   }
 
   void _discardActiveSession() {
     setState(() {
       _activeSession = null;
+    });
+  }
+
+  void _deleteReport(int reportId) {
+    setState(() {
+      _reports.removeWhere((ArchivedReport r) => r.id == reportId);
+      _selectedArchivedReport = null;
+    });
+  }
+
+  void _updateReport(ArchivedReport updated) {
+    setState(() {
+      final int index =
+          _reports.indexWhere((ArchivedReport r) => r.id == updated.id);
+      if (index >= 0) {
+        _reports[index] = updated;
+        _selectedArchivedReport = updated;
+      }
     });
   }
 
@@ -626,6 +751,80 @@ class _AppShellState extends State<AppShell> {
   void _closeArchivedReport() {
     setState(() {
       _selectedArchivedReport = null;
+    });
+  }
+
+  Future<void> _openReportSettings() async {
+    final ReportSettingsEditResult? result =
+        await Navigator.of(context).push<ReportSettingsEditResult>(
+      MaterialPageRoute<ReportSettingsEditResult>(
+        builder: (BuildContext context) => ReportSettingsToolsScreen(
+          language: widget.language,
+          brands: _brands,
+          companies: _companies,
+          experts: _experts,
+          bodies: _bodies,
+          bodyTemplates: _bodyTemplates,
+        ),
+      ),
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _brands = List<ReportBrand>.from(result.brands);
+      _companies
+        ..clear()
+        ..addAll(result.companies);
+      _experts
+        ..clear()
+        ..addAll(result.experts);
+      if (_companies.isEmpty) {
+        _companies.add(const NamedOption('Expert company'));
+      }
+      if (_experts.isEmpty) {
+        _experts.add(const NamedOption('Ivan Ivanov'));
+      }
+      if (result.resetSelections) {
+        _draft = ReportDraft(
+          company: _companies.first.name,
+          expert: _experts.first.name,
+        );
+      } else {
+        final String company = _companies.any(
+          (NamedOption item) => item.name == _draft.company,
+        )
+            ? (_draft.company ?? _companies.first.name)
+            : _companies.first.name;
+        final String expert = _experts.any(
+          (NamedOption item) => item.name == _draft.expert,
+        )
+            ? (_draft.expert ?? _experts.first.name)
+            : _experts.first.name;
+        _draft = _draft.copyWith(company: company, expert: expert);
+      }
+    });
+    _appendDebugLog('report_settings_updated');
+  }
+
+  Future<void> _openManual() async {
+    await _gaugeService.openUrl('https://car-sys.com/ru/android-app-ru/');
+  }
+
+  Future<void> _openSupportLink() async {
+    await _gaugeService.openUrl('https://car-sys.com/ru/garantia/');
+  }
+
+  Future<void> _pushSettingsTool(Widget screen, String debugLabel) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (BuildContext context) => screen),
+    );
+    _appendDebugLog(debugLabel);
+  }
+
+  void _clearDebugLog() {
+    setState(() {
+      _debugLog.clear();
     });
   }
 
@@ -679,7 +878,7 @@ class _AppShellState extends State<AppShell> {
                 liveMeasurement?.statusMessage ?? strings.homeNoMeasurements,
             onPartSelected: _selectSessionPart,
             onPointSelected: _selectSessionPoint,
-            onCapturePressed: _captureSessionMeasurement,
+            onCapturePressed: () => unawaited(_captureWithNoteDialog()),
             onFinishPressed: _finishSession,
             onBackPressed: _discardActiveSession,
           );
@@ -694,6 +893,8 @@ class _AppShellState extends State<AppShell> {
             language: widget.language,
             report: _selectedArchivedReport!,
             onBackPressed: _closeArchivedReport,
+            onDeletePressed: () => _deleteReport(_selectedArchivedReport!.id),
+            onUpdateReport: _updateReport,
           );
 
     final List<Widget> screens = <Widget>[
@@ -760,7 +961,82 @@ class _AppShellState extends State<AppShell> {
                   _soundNotifications = value;
                 });
               },
+              onReportSettingsTap: _openReportSettings,
+              onManualTap: _openManual,
               onRangeTap: _openRangeBoundaries,
+              onCalibrationsTap: () {
+                _pushSettingsTool(
+                  CalibrationSettingsScreen(
+                    language: widget.language,
+                    service: _gaugeService,
+                  ),
+                  'open_calibrations',
+                );
+              },
+              onZincDetectorTap: () {
+                _pushSettingsTool(
+                  DetectorSettingsScreen(
+                    language: widget.language,
+                    service: _gaugeService,
+                    kind: DetectorKind.galvanized,
+                  ),
+                  'open_galvanization_detector',
+                );
+              },
+              onMagneticDetectorTap: () {
+                _pushSettingsTool(
+                  DetectorSettingsScreen(
+                    language: widget.language,
+                    service: _gaugeService,
+                    kind: DetectorKind.magneticPutty,
+                  ),
+                  'open_magnetic_detector',
+                );
+              },
+              onHintsTap: () {
+                _pushSettingsTool(
+                  MeasurementRulesScreen(language: widget.language),
+                  'open_measurement_rules',
+                );
+              },
+              onGaugeInfoTap: () {
+                _pushSettingsTool(
+                  GaugeInfoScreen(
+                    language: widget.language,
+                    service: _gaugeService,
+                  ),
+                  'open_gauge_info',
+                );
+              },
+              onAppInfoTap: () {
+                _pushSettingsTool(
+                  AppInfoScreen(
+                    language: widget.language,
+                    service: _gaugeService,
+                  ),
+                  'open_app_info',
+                );
+              },
+              onSupportTap: () {
+                _pushSettingsTool(
+                  SupportScreen(
+                    language: widget.language,
+                    onOpenManual: _openManual,
+                    onOpenSupport: _openSupportLink,
+                  ),
+                  'open_support',
+                );
+              },
+              onDebugTap: () {
+                _pushSettingsTool(
+                  DebugInfoScreen(
+                    language: widget.language,
+                    logs: _debugLog,
+                    onClear: _clearDebugLog,
+                  ),
+                  'open_debug',
+                );
+              },
             ),
     ];
 

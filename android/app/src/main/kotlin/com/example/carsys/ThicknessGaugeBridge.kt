@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothGatt
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -55,6 +56,40 @@ class ThicknessGaugeBridge(
     private var lastMeasurementFlags = 0
     private var lastMeasurementOffset = 0
     private var measurementSequence = 0L
+    private var softwareVersion = 0
+    private var dateProduced = 0
+    private var deviceNumber = 0
+    private var maxMeasureThickness = 0
+    private var lowBatteryThreshold = 0
+    private var batteryResult = 0
+    private var contrastCurrent = 0
+    private var contrastMax = 0
+    private var contrastMin = 0
+    private var contrastDefault = 0
+    private var contrastType = 0
+    private var galvanizedCurrent = 0
+    private var galvanizedMax = 0
+    private var galvanizedMin = 0
+    private var galvanizedDefault = 0
+    private var galvanizedDivisor = 0
+    private var galvanizedEnabled = false
+    private var galvanizedEnabledFunction = false
+    private var galvanizedInversion = false
+    private var magneticCurrent = 0
+    private var magneticMax = 0
+    private var magneticMin = 0
+    private var magneticDefault = 0
+    private var magneticDivisor = 0
+    private var magneticEnabled = false
+    private var magneticEnabledFunction = false
+    private var magneticInversion = false
+    private var calibrationFeValues = IntArray(10)
+    private var calibrationFeDisplays = IntArray(10)
+    private var calibrationNfeValues = IntArray(10)
+    private var calibrationNfeDisplays = IntArray(10)
+    private var calibrationPendingResult: MethodChannel.Result? = null
+    private var calibrationPendingType: String? = null
+    private val pendingReads = mutableMapOf<Int, MutableList<PendingRead>>()
 
     init {
         methodChannel.setMethodCallHandler(this)
@@ -74,6 +109,52 @@ class ThicknessGaugeBridge(
             }
 
             "getState" -> result.success(buildStateEvent("state"))
+            "openUrl" -> {
+                val url = call.argument<String>("url")
+                if (url.isNullOrBlank()) {
+                    result.error("invalid_url", "URL is required.", null)
+                } else {
+                    try {
+                        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        result.success(null)
+                    } catch (error: Throwable) {
+                        result.error("open_url_failed", error.message, null)
+                    }
+                }
+            }
+
+            "getAppInfo" -> result.success(buildAppInfoMap())
+            "readDeviceInfo" -> awaitCommand(CMD_DEV_INFO, result, ::buildDeviceInfoMap) {
+                sendRead(CMD_DEV_INFO)
+            }
+
+            "readGalvanizationDetector" ->
+                awaitCommand(CMD_GALVANIZED_DETECTOR, result, ::buildGalvanizationMap) {
+                    sendRead(CMD_GALVANIZED_DETECTOR)
+                }
+
+            "writeGalvanizationDetector" -> {
+                val value = call.argument<Int>("value") ?: 0
+                sendWrite(CMD_GALVANIZED_DETECTOR, intArrayOf(value))
+                result.success(null)
+            }
+
+            "readMagneticPuttyDetector" ->
+                awaitCommand(CMD_MAGNETIC_PUTTY_DETECTOR, result, ::buildMagneticMap) {
+                    sendRead(CMD_MAGNETIC_PUTTY_DETECTOR)
+                }
+
+            "writeMagneticPuttyDetector" -> {
+                val value = call.argument<Int>("value") ?: 0
+                sendWrite(CMD_MAGNETIC_PUTTY_DETECTOR, intArrayOf(value))
+                result.success(null)
+            }
+
+            "readCalibration" -> readCalibration(call.argument<String>("type"), result)
+            "clearCalibration" -> {
+                clearCalibration(call.argument<String>("type"))
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
@@ -309,11 +390,85 @@ class ThicknessGaugeBridge(
         probeRunnable = null
     }
 
+    private fun awaitCommand(
+        command: Int,
+        result: MethodChannel.Result,
+        mapper: () -> Map<String, Any?>,
+        action: () -> Unit,
+    ) {
+        if (!isConnected()) {
+            result.error("not_connected", "Thickness gauge is not connected.", null)
+            return
+        }
+        val timeoutRunnable = Runnable {
+            val list = pendingReads[command]
+            list?.removeAll { pending -> pending.result == result }
+            if (list.isNullOrEmpty()) {
+                pendingReads.remove(command)
+            }
+            result.error("timeout", "Timed out waiting for device response.", null)
+        }
+        pendingReads.getOrPut(command) { mutableListOf() }.add(
+            PendingRead(result, mapper, timeoutRunnable),
+        )
+        mainHandler.postDelayed(timeoutRunnable, COMMAND_TIMEOUT_MS)
+        action()
+    }
+
+    private fun resolvePending(command: Int) {
+        val list = pendingReads.remove(command) ?: return
+        list.forEach { pending ->
+            mainHandler.removeCallbacks(pending.timeoutRunnable)
+            mainHandler.post {
+                pending.result.success(pending.mapper())
+            }
+        }
+    }
+
+    private fun readCalibration(
+        type: String?,
+        result: MethodChannel.Result,
+    ) {
+        if (!isConnected()) {
+            result.error("not_connected", "Thickness gauge is not connected.", null)
+            return
+        }
+        calibrationPendingResult = result
+        calibrationPendingType = if (type.equals("Fe", ignoreCase = true)) "Fe" else "NFe"
+        if (calibrationPendingType == "Fe") {
+            calibrationFeValues = IntArray(10)
+            calibrationFeDisplays = IntArray(10)
+            sendRead(CMD_DEV_FE_CAL, intArrayOf(0, 0, 0, 0, 0, PACK_1))
+        } else {
+            calibrationNfeValues = IntArray(10)
+            calibrationNfeDisplays = IntArray(10)
+            sendRead(CMD_DEV_NFE_CAL, intArrayOf(0, 0, 0, 0, 0, PACK_1))
+        }
+    }
+
+    private fun clearCalibration(type: String?) {
+        if (!hardwareConnected) {
+            return
+        }
+        if (type.equals("Fe", ignoreCase = true)) {
+            sendWrite(CMD_DEV_FE_CAL, intArrayOf(0, 0, 0, 0, 0, PACK_1))
+        } else {
+            sendWrite(CMD_DEV_NFE_CAL, intArrayOf(0, 0, 0, 0, 0, PACK_1))
+        }
+    }
+
     private fun sendRead(command: Int) {
         if (!hardwareConnected) {
             return
         }
-        val report = buildReport(command, CMD_READ)
+        sendRead(command, null)
+    }
+
+    private fun sendRead(command: Int, words: IntArray?) {
+        if (!hardwareConnected) {
+            return
+        }
+        val report = buildReport(command, CMD_READ, words)
         try {
             val status = CH9140BluetoothManager.getInstance().write(report, REPORT_LEN)
             if (status == 0) {
@@ -324,10 +479,44 @@ class ThicknessGaugeBridge(
         }
     }
 
-    private fun buildReport(command: Int, status: Int): ByteArray {
+    private fun sendWrite(command: Int, words: IntArray?) {
+        if (!hardwareConnected) {
+            return
+        }
+        val report = buildReport(command, CMD_WRITE, words)
+        try {
+            val status = CH9140BluetoothManager.getInstance().write(report, REPORT_LEN)
+            if (status == 0) {
+                disconnect()
+            }
+        } catch (error: CH9140LibException) {
+            emitError("write_failed", error.message ?: "Failed to send command.")
+        }
+    }
+
+    private fun setWord(
+        buffer: ByteArray,
+        index: Int,
+        value: Int,
+    ) {
+        val lowIndex = 2 + (index * 2)
+        buffer[lowIndex] = (value and 0xFF).toByte()
+        buffer[lowIndex + 1] = ((value shr 8) and 0xFF).toByte()
+    }
+
+    private fun buildReport(
+        command: Int,
+        status: Int,
+        words: IntArray? = null,
+    ): ByteArray {
         val buffer = ByteArray(REPORT_LEN)
         buffer[0] = 0xFF.toByte()
         buffer[1] = command.toByte()
+        words?.forEachIndexed { index, value ->
+            if (index < 6) {
+                setWord(buffer, index, value)
+            }
+        }
         buffer[14] = status.toByte()
         buffer[15] = checksum(buffer)
         return buffer
@@ -371,11 +560,18 @@ class ThicknessGaugeBridge(
 
         when (command) {
             CMD_DEV_INFO, CMD_PARAM -> {
+                softwareVersion = words[0]
+                dateProduced = words[1]
+                deviceNumber = words[2]
+                maxMeasureThickness = words[3]
+                lowBatteryThreshold = words[4]
+                batteryResult = words[5]
                 softwareConnected = true
                 stopProbe()
                 serialNumber = "#${String.format(Locale.US, "%04X", words[2] and 0xFFFF)}"
                 batteryVoltage = String.format(Locale.US, "%.02f", words[5] / 100.0)
                 emit(buildStateEvent("connected"))
+                resolvePending(command)
             }
 
             CMD_MEASUREMENT -> {
@@ -396,7 +592,83 @@ class ThicknessGaugeBridge(
                 )
             }
 
+            CMD_GALVANIZED_DETECTOR -> {
+                galvanizedCurrent = words[0]
+                galvanizedMax = words[1]
+                galvanizedMin = words[2]
+                galvanizedDefault = words[3]
+                galvanizedDivisor = words[4]
+                galvanizedEnabled = (words[5] and DETECTOR_ENABLED) == DETECTOR_ENABLED
+                galvanizedEnabledFunction =
+                    (words[5] and DETECTOR_ENABLED_FUNC) == DETECTOR_ENABLED_FUNC
+                galvanizedInversion = (words[5] and DETECTOR_DIR) == DETECTOR_DIR
+                resolvePending(command)
+            }
+
+            CMD_MAGNETIC_PUTTY_DETECTOR -> {
+                magneticCurrent = words[0]
+                magneticMax = words[1]
+                magneticMin = words[2]
+                magneticDefault = words[3]
+                magneticDivisor = words[4]
+                magneticEnabled = (words[5] and DETECTOR_ENABLED) == DETECTOR_ENABLED
+                magneticEnabledFunction =
+                    (words[5] and DETECTOR_ENABLED_FUNC) == DETECTOR_ENABLED_FUNC
+                magneticInversion = (words[5] and DETECTOR_DIR) == DETECTOR_DIR
+                resolvePending(command)
+            }
+
+            CMD_DEV_FE_CAL -> handleCalibrationPacket(words, true)
+            CMD_DEV_NFE_CAL -> handleCalibrationPacket(words, false)
             CMD_ERROR -> emitError("device_error", "The device returned an error.")
+        }
+    }
+
+    private fun handleCalibrationPacket(
+        words: IntArray,
+        isFe: Boolean,
+    ) {
+        val pack = words[5]
+        val values = if (isFe) calibrationFeValues else calibrationNfeValues
+        val displays = if (isFe) calibrationFeDisplays else calibrationNfeDisplays
+        when (pack) {
+            PACK_1 -> {
+                for (index in 0..4) {
+                    values[index] = words[index]
+                }
+                sendRead(if (isFe) CMD_DEV_FE_CAL else CMD_DEV_NFE_CAL, intArrayOf(0, 0, 0, 0, 0, PACK_2))
+            }
+
+            PACK_2 -> {
+                for (index in 0..4) {
+                    values[index + 5] = words[index]
+                }
+                sendRead(if (isFe) CMD_DEV_FE_CAL else CMD_DEV_NFE_CAL, intArrayOf(0, 0, 0, 0, 0, PACK_3))
+            }
+
+            PACK_3 -> {
+                for (index in 0..4) {
+                    displays[index] = words[index]
+                }
+                sendRead(if (isFe) CMD_DEV_FE_CAL else CMD_DEV_NFE_CAL, intArrayOf(0, 0, 0, 0, 0, PACK_4))
+            }
+
+            PACK_4 -> {
+                for (index in 0..4) {
+                    displays[index + 5] = words[index]
+                }
+                val pendingResult = calibrationPendingResult
+                val expectedType = calibrationPendingType
+                if (pendingResult != null &&
+                    ((isFe && expectedType == "Fe") || (!isFe && expectedType == "NFe"))
+                ) {
+                    calibrationPendingResult = null
+                    calibrationPendingType = null
+                    mainHandler.post {
+                        pendingResult.success(buildCalibrationMap(isFe))
+                    }
+                }
+            }
         }
     }
 
@@ -440,6 +712,71 @@ class ThicknessGaugeBridge(
             "measurementSequence" to measurementSequence,
         ) + extra
     }
+
+    private fun buildAppInfoMap(): Map<String, Any?> {
+        val packageInfo = activity.packageManager.getPackageInfo(activity.packageName, 0)
+        return linkedMapOf(
+            "appName" to activity.applicationInfo.loadLabel(activity.packageManager).toString(),
+            "packageName" to activity.packageName,
+            "versionName" to (packageInfo.versionName ?: ""),
+        )
+    }
+
+    private fun buildDeviceInfoMap(): Map<String, Any?> {
+        return linkedMapOf(
+            "serialNumber" to serialNumber,
+            "deviceName" to resolveDeviceName(),
+            "softwareVersionHex" to toHex(softwareVersion),
+            "dateProducedHex" to toHex(dateProduced),
+            "deviceNumberHex" to toHex(deviceNumber),
+            "maxMeasureThickness" to maxMeasureThickness,
+            "lowBatteryThreshold" to lowBatteryThreshold,
+            "batteryResult" to batteryResult,
+        )
+    }
+
+    private fun buildGalvanizationMap(): Map<String, Any?> {
+        return linkedMapOf(
+            "current" to galvanizedCurrent,
+            "max" to galvanizedMax,
+            "min" to galvanizedMin,
+            "defaultValue" to galvanizedDefault,
+            "divisor" to galvanizedDivisor,
+            "enabled" to galvanizedEnabled,
+            "enabledFunction" to galvanizedEnabledFunction,
+            "inversion" to galvanizedInversion,
+        )
+    }
+
+    private fun buildMagneticMap(): Map<String, Any?> {
+        return linkedMapOf(
+            "current" to magneticCurrent,
+            "max" to magneticMax,
+            "min" to magneticMin,
+            "defaultValue" to magneticDefault,
+            "divisor" to magneticDivisor,
+            "enabled" to magneticEnabled,
+            "enabledFunction" to magneticEnabledFunction,
+            "inversion" to magneticInversion,
+        )
+    }
+
+    private fun buildCalibrationMap(isFe: Boolean): Map<String, Any?> {
+        return linkedMapOf(
+            "values" to (if (isFe) calibrationFeValues else calibrationNfeValues).toList(),
+            "displays" to (if (isFe) calibrationFeDisplays else calibrationNfeDisplays).toList(),
+        )
+    }
+
+    private fun resolveDeviceName(): String {
+        return when ((softwareVersion shr 8) and 0xFF) {
+            0x1F -> "CarSys Avtopodbor"
+            0x2F -> "CarSys Avtoexpert"
+            else -> "DPM"
+        }
+    }
+
+    private fun toHex(value: Int): String = String.format(Locale.US, "%04X", value and 0xFFFF)
 
     private fun emitError(code: String, message: String) {
         emit(
@@ -544,19 +881,40 @@ class ThicknessGaugeBridge(
         }
     }
 
+    private data class PendingRead(
+        val result: MethodChannel.Result,
+        val mapper: () -> Map<String, Any?>,
+        val timeoutRunnable: Runnable,
+    )
+
     private companion object {
         const val REQUEST_BLUETOOTH_CODE = 4011
         const val SCAN_TIMEOUT_MS = 3_000L
         const val CONNECT_TIMEOUT_MS = 10_000L
         const val PROBE_INTERVAL_MS = 250L
+        const val COMMAND_TIMEOUT_MS = 2_500L
         const val REPORT_LEN = 16
         const val KEY_BLE_MAC = "ble_mac"
 
         const val CMD_READ = 0x55
+        const val CMD_WRITE = 0xAA
         const val CMD_MEASUREMENT = 0x71
         const val CMD_PARAM = 0x72
         const val CMD_DEV_INFO = 0x81
+        const val CMD_GALVANIZED_DETECTOR = 0x84
+        const val CMD_MAGNETIC_PUTTY_DETECTOR = 0x85
+        const val CMD_DEV_FE_CAL = 0x87
+        const val CMD_DEV_NFE_CAL = 0x88
         const val CMD_ERROR = 0xE0
+
+        const val PACK_1 = 0x01
+        const val PACK_2 = 0x02
+        const val PACK_3 = 0x11
+        const val PACK_4 = 0x12
+
+        const val DETECTOR_ENABLED = 0x01
+        const val DETECTOR_ENABLED_FUNC = 0x02
+        const val DETECTOR_DIR = 0x04
 
         const val STATUS_MODE_FE = 0x04
         const val STATUS_MODE_NFE = 0x08

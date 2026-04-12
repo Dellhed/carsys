@@ -362,7 +362,8 @@ class _SelectedPartView extends StatelessWidget {
     final int savedCount = session.measurements
         .where((ReportMeasurementRecord item) => item.partId == selectedPart.id)
         .length;
-    final Size viewport = _SchemeAssets.previewViewport(session.template.bodyId);
+    const double designWidth = 350;
+    const double designHeight = 400;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -388,34 +389,38 @@ class _SelectedPartView extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         AspectRatio(
-          aspectRatio: viewport.width / viewport.height,
+          aspectRatio: designWidth / designHeight,
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              final Rect highlightRect = _highlightRect(
-                points: selectedPart.points,
-                width: constraints.maxWidth,
-                height: constraints.maxHeight,
-                viewport: viewport,
-              );
+              final double scaleX = constraints.maxWidth / designWidth;
+              final double scaleY = constraints.maxHeight / designHeight;
 
               return Stack(
                 children: <Widget>[
                   Positioned.fill(
-                    child: SvgPicture.asset(
-                      _SchemeAssets.previewAsset(session.template.bodyId),
-                      fit: BoxFit.contain,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: const Color(0xFFE9E5EC)),
+                      ),
                     ),
                   ),
-                  Positioned.fromRect(
-                    rect: highlightRect,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: const Color(0x2233DD55),
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: const Color(0xFF33DD55),
-                            width: 3,
+                  Positioned(
+                    left: selectedPart.x * scaleX,
+                    top: selectedPart.y * scaleY,
+                    width: designWidth * scaleX,
+                    height: designHeight * scaleY,
+                    child: Transform.rotate(
+                      angle: selectedPart.angle * math.pi / 180,
+                      alignment: Alignment.center,
+                      child: Transform.scale(
+                        scale: selectedPart.z,
+                        alignment: Alignment.center,
+                        child: SizedBox(
+                          width: designWidth * scaleX,
+                          height: designHeight * scaleY,
+                          child: SvgPicture.asset(
+                            _SchemeAssets.overviewAsset(session.template.bodyId),
+                            fit: BoxFit.contain,
                           ),
                         ),
                       ),
@@ -423,8 +428,8 @@ class _SelectedPartView extends StatelessWidget {
                   ),
                   ...selectedPart.points.map((ReportPointTemplate point) {
                     final Offset position = Offset(
-                      point.x / viewport.width * constraints.maxWidth,
-                      point.y / viewport.height * constraints.maxHeight,
+                      point.x * scaleX,
+                      point.y * scaleY,
                     );
                     final bool isSelected = session.selectedPointId == point.id;
                     final bool isSaved = session.measurements.any(
@@ -462,34 +467,11 @@ class _SelectedPartView extends StatelessWidget {
       ],
     );
   }
-
-  Rect _highlightRect({
-    required List<ReportPointTemplate> points,
-    required double width,
-    required double height,
-    required Size viewport,
-  }) {
-    final double minX = points.map((ReportPointTemplate item) => item.x).reduce(math.min);
-    final double maxX = points.map((ReportPointTemplate item) => item.x).reduce(math.max);
-    final double minY = points.map((ReportPointTemplate item) => item.y).reduce(math.min);
-    final double maxY = points.map((ReportPointTemplate item) => item.y).reduce(math.max);
-    const double padding = 28;
-
-    return Rect.fromLTRB(
-      math.max(0, minX / viewport.width * width - padding),
-      math.max(0, minY / viewport.height * height - padding),
-      math.min(width, maxX / viewport.width * width + padding),
-      math.min(height, maxY / viewport.height * height + padding),
-    );
-  }
 }
 
 class _SchemeAssets {
   static String overviewAsset(String bodyId) =>
       'assets/report_schemes/${_bodyFile(bodyId)}.svg';
-
-  static String previewAsset(String bodyId) =>
-      'assets/report_schemes/${_bodyFile(bodyId)}_pr.svg';
 
   static double overviewAspectRatio(String bodyId) {
     return switch (bodyId) {
@@ -506,24 +488,6 @@ class _SchemeAssets {
       'van' => 1422 / 1016,
       'cabriolet' => 1422 / 944,
       _ => 600 / 400,
-    };
-  }
-
-  static Size previewViewport(String bodyId) {
-    return switch (bodyId) {
-      'cabriolet' => const Size(600, 401),
-      'coupe' => const Size(600, 404),
-      'hatchback' => const Size(600, 430),
-      'liftback' => const Size(600, 401),
-      'microvan' => const Size(600, 417),
-      'minivan' => const Size(600, 406),
-      'pickup_2_doors' => const Size(600, 407),
-      'pickup_4_doors' => const Size(600, 407),
-      'sedan' => const Size(600, 398),
-      'station_wagon' => const Size(600, 391),
-      'suv' => const Size(600, 398),
-      'van' => const Size(600, 430),
-      _ => const Size(600, 400),
     };
   }
 

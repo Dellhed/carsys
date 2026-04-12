@@ -1,0 +1,1339 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../app_settings.dart';
+import '../models/app_models.dart';
+import '../services/thickness_gauge_service.dart';
+
+String _l(AppLanguage language, String ru, String en) {
+  return language == AppLanguage.english ? en : ru;
+}
+
+class ReportSettingsEditResult {
+  const ReportSettingsEditResult({
+    required this.brands,
+    required this.companies,
+    required this.experts,
+    required this.resetSelections,
+  });
+
+  final List<ReportBrand> brands;
+  final List<NamedOption> companies;
+  final List<NamedOption> experts;
+  final bool resetSelections;
+}
+
+class ReportSettingsToolsScreen extends StatefulWidget {
+  const ReportSettingsToolsScreen({
+    super.key,
+    required this.language,
+    required this.brands,
+    required this.companies,
+    required this.experts,
+    required this.bodies,
+    required this.bodyTemplates,
+  });
+
+  final AppLanguage language;
+  final List<ReportBrand> brands;
+  final List<NamedOption> companies;
+  final List<NamedOption> experts;
+  final List<CarBodyOption> bodies;
+  final List<ReportBodyTemplate> bodyTemplates;
+
+  @override
+  State<ReportSettingsToolsScreen> createState() =>
+      _ReportSettingsToolsScreenState();
+}
+
+class _ReportSettingsToolsScreenState extends State<ReportSettingsToolsScreen> {
+  late List<ReportBrand> _brands;
+  late List<NamedOption> _companies;
+  late List<NamedOption> _experts;
+  bool _resetSelections = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _brands = widget.brands
+        .map(
+          (ReportBrand brand) => ReportBrand(
+            name: brand.name,
+            models: brand.models
+                .map(
+                  (ReportModel model) => ReportModel(
+                    name: model.name,
+                    defaultBodyId: model.defaultBodyId,
+                  ),
+                )
+                .toList(growable: false),
+          ),
+        )
+        .toList(growable: true);
+    _companies = widget.companies
+        .map((NamedOption option) => NamedOption(option.name))
+        .toList(growable: true);
+    _experts = widget.experts
+        .map((NamedOption option) => NamedOption(option.name))
+        .toList(growable: true);
+  }
+
+  Future<void> _addBrand() async {
+    final String? name = await _showTextInputDialog(
+      context,
+      title: _l(widget.language, 'Новая марка', 'New brand'),
+      label: _l(widget.language, 'Название марки', 'Brand name'),
+    );
+    if (name == null || _brands.any((ReportBrand item) => item.name == name)) {
+      return;
+    }
+    setState(() {
+      _brands.add(ReportBrand(name: name, models: const <ReportModel>[]));
+    });
+  }
+
+  Future<void> _addModel(ReportBrand brand) async {
+    final _ModelInputResult? result = await showDialog<_ModelInputResult>(
+      context: context,
+      builder: (BuildContext context) {
+        return _ModelInputDialog(
+          language: widget.language,
+          bodies: widget.bodies,
+        );
+      },
+    );
+    if (result == null) {
+      return;
+    }
+    final int brandIndex = _brands.indexWhere(
+      (ReportBrand item) => item.name == brand.name,
+    );
+    if (brandIndex < 0) {
+      return;
+    }
+    final List<ReportModel> updatedModels =
+        List<ReportModel>.from(_brands[brandIndex].models);
+    if (updatedModels.any((ReportModel item) => item.name == result.name)) {
+      return;
+    }
+    updatedModels.add(
+      ReportModel(name: result.name, defaultBodyId: result.defaultBodyId),
+    );
+    setState(() {
+      _brands[brandIndex] =
+          ReportBrand(name: _brands[brandIndex].name, models: updatedModels);
+    });
+  }
+
+  void _removeBrand(ReportBrand brand) {
+    setState(() {
+      _brands.removeWhere((ReportBrand item) => item.name == brand.name);
+      _resetSelections = true;
+    });
+  }
+
+  void _removeModel(ReportBrand brand, ReportModel model) {
+    final int brandIndex = _brands.indexWhere(
+      (ReportBrand item) => item.name == brand.name,
+    );
+    if (brandIndex < 0) {
+      return;
+    }
+    final List<ReportModel> updatedModels = _brands[brandIndex].models
+        .where((ReportModel item) => item.name != model.name)
+        .toList(growable: true);
+    setState(() {
+      _brands[brandIndex] =
+          ReportBrand(name: _brands[brandIndex].name, models: updatedModels);
+      _resetSelections = true;
+    });
+  }
+
+  Future<void> _addNamedItem(
+    List<NamedOption> items, {
+    required String title,
+    required String label,
+  }) async {
+    final String? value = await _showTextInputDialog(
+      context,
+      title: title,
+      label: label,
+    );
+    if (value == null || items.any((NamedOption item) => item.name == value)) {
+      return;
+    }
+    setState(() {
+      items.add(NamedOption(value));
+    });
+  }
+
+  void _removeNamedItem(List<NamedOption> items, NamedOption option) {
+    setState(() {
+      items.removeWhere((NamedOption item) => item.name == option.name);
+      _resetSelections = true;
+    });
+  }
+
+  void _saveAndClose() {
+    Navigator.of(context).pop(
+      ReportSettingsEditResult(
+        brands: List<ReportBrand>.unmodifiable(_brands),
+        companies: List<NamedOption>.unmodifiable(_companies),
+        experts: List<NamedOption>.unmodifiable(_experts),
+        resetSelections: _resetSelections,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_l(widget.language, 'Настройки отчета', 'Report settings')),
+        actions: <Widget>[
+          IconButton(
+            onPressed: _saveAndClose,
+            icon: const Icon(Icons.check),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: <Widget>[
+          _SettingsSectionHeader(
+            title: _l(widget.language, 'Марки и модели', 'Brands and models'),
+            actionLabel: _l(widget.language, 'Добавить марку', 'Add brand'),
+            onAction: _addBrand,
+          ),
+          const SizedBox(height: 8),
+          for (final ReportBrand brand in _brands)
+            _BrandCard(
+              language: widget.language,
+              brand: brand,
+              bodyNames: {
+                for (final CarBodyOption body in widget.bodies) body.id: body.name,
+              },
+              onAddModel: () => _addModel(brand),
+              onRemoveBrand: () => _removeBrand(brand),
+              onRemoveModel: (ReportModel model) => _removeModel(brand, model),
+            ),
+          const SizedBox(height: 18),
+          _SettingsSectionHeader(
+            title: _l(widget.language, 'Компании', 'Companies'),
+            actionLabel: _l(widget.language, 'Добавить', 'Add'),
+            onAction: () => _addNamedItem(
+              _companies,
+              title: _l(widget.language, 'Новая компания', 'New company'),
+              label: _l(widget.language, 'Название компании', 'Company name'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _NamedOptionCardList(
+            language: widget.language,
+            items: _companies,
+            emptyLabel: _l(widget.language, 'Компаний пока нет', 'No companies yet'),
+            onRemove: (NamedOption item) => _removeNamedItem(_companies, item),
+          ),
+          const SizedBox(height: 18),
+          _SettingsSectionHeader(
+            title: _l(widget.language, 'Эксперты', 'Experts'),
+            actionLabel: _l(widget.language, 'Добавить', 'Add'),
+            onAction: () => _addNamedItem(
+              _experts,
+              title: _l(widget.language, 'Новый эксперт', 'New expert'),
+              label: _l(widget.language, 'Имя эксперта', 'Expert name'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _NamedOptionCardList(
+            language: widget.language,
+            items: _experts,
+            emptyLabel: _l(widget.language, 'Экспертов пока нет', 'No experts yet'),
+            onRemove: (NamedOption item) => _removeNamedItem(_experts, item),
+          ),
+          const SizedBox(height: 18),
+          _ActionCard(
+            title: _l(widget.language, 'Точки замера', 'Measurement points'),
+            subtitle: _l(
+              widget.language,
+              'Просмотр схем кузова и количества точек по каждой детали.',
+              'Preview body schemes and point counts for each part.',
+            ),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (BuildContext context) => MeasurementPointsPreviewScreen(
+                    language: widget.language,
+                    bodies: widget.bodies,
+                    bodyTemplates: widget.bodyTemplates,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          SwitchListTile.adaptive(
+            value: _resetSelections,
+            onChanged: (bool value) {
+              setState(() {
+                _resetSelections = value;
+              });
+            },
+            title: Text(_l(widget.language, 'Сбросить текущий выбор отчета', 'Reset current report selections')),
+            subtitle: Text(_l(
+              widget.language,
+              'Очистит выбранные марку, модель, кузов, компанию и эксперта после сохранения.',
+              'Clears selected brand, model, body, company and expert after saving.',
+            )),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class MeasurementPointsPreviewScreen extends StatelessWidget {
+  const MeasurementPointsPreviewScreen({
+    super.key,
+    required this.language,
+    required this.bodies,
+    required this.bodyTemplates,
+  });
+
+  final AppLanguage language;
+  final List<CarBodyOption> bodies;
+  final List<ReportBodyTemplate> bodyTemplates;
+
+  @override
+  Widget build(BuildContext context) {
+    final Map<String, String> bodyNames = <String, String>{
+      for (final CarBodyOption body in bodies) body.id: body.name,
+    };
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_l(language, 'Точки замера', 'Measurement points')),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: bodyTemplates.map((ReportBodyTemplate template) {
+          return Card(
+            child: ExpansionTile(
+              title: Text(bodyNames[template.bodyId] ?? template.label),
+              subtitle: Text(
+                _l(
+                  language,
+                  'Деталей: ${template.parts.length}',
+                  'Parts: ${template.parts.length}',
+                ),
+              ),
+              children: template.parts.map((ReportPartTemplate part) {
+                return ListTile(
+                  title: Text(part.label),
+                  trailing: Text('${part.points.length}'),
+                );
+              }).toList(growable: false),
+            ),
+          );
+        }).toList(growable: false),
+      ),
+    );
+  }
+}
+
+class MeasurementRulesScreen extends StatelessWidget {
+  const MeasurementRulesScreen({
+    super.key,
+    required this.language,
+  });
+
+  final AppLanguage language;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<String> rules = <String>[
+      _l(
+        language,
+        'Сравнивайте симметричные элементы кузова: левое и правое крыло, двери, стойки.',
+        'Compare symmetrical body parts: left/right fenders, doors and pillars.',
+      ),
+      _l(
+        language,
+        'Крыша обычно служит эталоном: чаще всего она остается в заводском окрасе.',
+        'The roof is usually the reference point because it often keeps the factory paint.',
+      ),
+      _l(
+        language,
+        'Для заводского ЛКП типичный диапазон около 80-180 мкм, но важнее равномерность по кузову.',
+        'Factory paint is often around 80-180 microns, but uniformity across the body matters more.',
+      ),
+      _l(
+        language,
+        'Повышенные значения и большой разброс между соседними точками указывают на перекрас или ремонт.',
+        'Higher readings and large spread between nearby points indicate repainting or repair.',
+      ),
+      _l(
+        language,
+        'Значения 300+ мкм часто означают шпаклевку, а 1000+ мкм уже говорят о серьезном ремонте.',
+        'Values above 300 microns often suggest filler, while 1000+ microns usually means heavy repair.',
+      ),
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_l(language, 'Правила измерения', 'Measurement rules')),
+      ),
+      body: ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemBuilder: (BuildContext context, int index) {
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                '${index + 1}. ${rules[index]}',
+                style: const TextStyle(fontSize: 15, height: 1.4),
+              ),
+            ),
+          );
+        },
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemCount: rules.length,
+      ),
+    );
+  }
+}
+
+enum DetectorKind {
+  galvanized,
+  magneticPutty,
+}
+
+class DetectorSettingsScreen extends StatefulWidget {
+  const DetectorSettingsScreen({
+    super.key,
+    required this.language,
+    required this.service,
+    required this.kind,
+  });
+
+  final AppLanguage language;
+  final ThicknessGaugeService service;
+  final DetectorKind kind;
+
+  @override
+  State<DetectorSettingsScreen> createState() => _DetectorSettingsScreenState();
+}
+
+class _DetectorSettingsScreenState extends State<DetectorSettingsScreen> {
+  DeviceDetectorSnapshot? _snapshot;
+  bool _loading = true;
+  int? _currentValue;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+    });
+    final DeviceDetectorSnapshot snapshot = widget.kind == DetectorKind.galvanized
+        ? await widget.service.readGalvanizationDetector()
+        : await widget.service.readMagneticPuttyDetector();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _snapshot = snapshot;
+      _currentValue = snapshot.current;
+      _loading = false;
+    });
+  }
+
+  Future<void> _save() async {
+    final DeviceDetectorSnapshot? snapshot = _snapshot;
+    final int? value = _currentValue;
+    if (snapshot == null || value == null) {
+      return;
+    }
+    if (widget.kind == DetectorKind.galvanized) {
+      await widget.service.writeGalvanizationDetector(value);
+    } else {
+      await widget.service.writeMagneticPuttyDetector(value);
+    }
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(_l(widget.language, 'Значение отправлено в прибор', 'Value sent to the device'))),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String title = widget.kind == DetectorKind.galvanized
+        ? _l(widget.language, 'Детектор оцинковки', 'Zinc coating detector')
+        : _l(widget.language, 'Детектор магнитной шпаклевки', 'Magnetic filler detector');
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        actions: <Widget>[
+          IconButton(
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _snapshot == null
+              ? Center(child: Text(_l(widget.language, 'Нет данных', 'No data')))
+              : Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                _l(widget.language, 'Текущее значение', 'Current value'),
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${_currentValue ?? _snapshot!.current}',
+                                style: Theme.of(context).textTheme.headlineMedium,
+                              ),
+                              const SizedBox(height: 16),
+                              Slider(
+                                min: _snapshot!.min.toDouble(),
+                                max: _snapshot!.max.toDouble(),
+                                value: (_currentValue ?? _snapshot!.current)
+                                    .clamp(_snapshot!.min, _snapshot!.max)
+                                    .toDouble(),
+                                divisions:
+                                    (_snapshot!.max - _snapshot!.min).clamp(1, 500),
+                                onChanged: (double value) {
+                                  setState(() {
+                                    _currentValue = value.round();
+                                  });
+                                },
+                              ),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 8,
+                                children: <Widget>[
+                                  _CompactInfoChip(
+                                    label: _l(widget.language, 'Мин', 'Min'),
+                                    value: '${_snapshot!.min}',
+                                  ),
+                                  _CompactInfoChip(
+                                    label: _l(widget.language, 'Макс', 'Max'),
+                                    value: '${_snapshot!.max}',
+                                  ),
+                                  _CompactInfoChip(
+                                    label: _l(widget.language, 'По умолчанию', 'Default'),
+                                    value: '${_snapshot!.defaultValue}',
+                                  ),
+                                  _CompactInfoChip(
+                                    label: _l(widget.language, 'Шаг', 'Step'),
+                                    value: '${_snapshot!.divisor}',
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: () {
+                          setState(() {
+                            _currentValue = _snapshot!.defaultValue;
+                          });
+                        },
+                        child: Text(_l(widget.language, 'По умолчанию', 'Default')),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: _save,
+                        child: Text(_l(widget.language, 'Сохранить в прибор', 'Save to device')),
+                      ),
+                    ],
+                  ),
+                ),
+    );
+  }
+}
+
+class CalibrationSettingsScreen extends StatefulWidget {
+  const CalibrationSettingsScreen({
+    super.key,
+    required this.language,
+    required this.service,
+  });
+
+  final AppLanguage language;
+  final ThicknessGaugeService service;
+
+  @override
+  State<CalibrationSettingsScreen> createState() =>
+      _CalibrationSettingsScreenState();
+}
+
+class _CalibrationSettingsScreenState extends State<CalibrationSettingsScreen> {
+  DeviceCalibrationSnapshot? _feCalibration;
+  DeviceCalibrationSnapshot? _nfeCalibration;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_reload());
+  }
+
+  Future<void> _reload() async {
+    setState(() {
+      _loading = true;
+    });
+    final DeviceCalibrationSnapshot fe =
+        await widget.service.readCalibration(isFe: true);
+    final DeviceCalibrationSnapshot nfe =
+        await widget.service.readCalibration(isFe: false);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _feCalibration = fe;
+      _nfeCalibration = nfe;
+      _loading = false;
+    });
+  }
+
+  Future<void> _clear(bool isFe) async {
+    await widget.service.clearCalibration(isFe: isFe);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_l(widget.language, 'Калибровки', 'Calibrations')),
+        actions: <Widget>[
+          IconButton(
+            onPressed: _loading ? null : _reload,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: <Widget>[
+                _CalibrationCard(
+                  language: widget.language,
+                  title: 'FE',
+                  snapshot: _feCalibration,
+                  onClear: () => _clear(true),
+                ),
+                const SizedBox(height: 16),
+                _CalibrationCard(
+                  language: widget.language,
+                  title: 'NFE',
+                  snapshot: _nfeCalibration,
+                  onClear: () => _clear(false),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class GaugeInfoScreen extends StatefulWidget {
+  const GaugeInfoScreen({
+    super.key,
+    required this.language,
+    required this.service,
+  });
+
+  final AppLanguage language;
+  final ThicknessGaugeService service;
+
+  @override
+  State<GaugeInfoScreen> createState() => _GaugeInfoScreenState();
+}
+
+class _GaugeInfoScreenState extends State<GaugeInfoScreen> {
+  DeviceInfoSnapshot? _snapshot;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+    });
+    final DeviceInfoSnapshot snapshot = await widget.service.readDeviceInfo();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _snapshot = snapshot;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title:
+            Text(_l(widget.language, 'Информация о толщиномере', 'Gauge information')),
+        actions: <Widget>[
+          IconButton(
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _snapshot == null
+              ? Center(child: Text(_l(widget.language, 'Нет данных', 'No data')))
+              : ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: <Widget>[
+                    _InfoTile(
+                      title: _l(widget.language, 'Название', 'Name'),
+                      value: _snapshot!.deviceName,
+                    ),
+                    _InfoTile(
+                      title: _l(widget.language, 'Серийный номер', 'Serial number'),
+                      value: _snapshot!.serialNumber,
+                    ),
+                    _InfoTile(
+                      title: _l(widget.language, 'Версия ПО', 'Software version'),
+                      value: _snapshot!.softwareVersionHex,
+                    ),
+                    _InfoTile(
+                      title: _l(widget.language, 'Дата производства', 'Production date'),
+                      value: _snapshot!.dateProducedHex,
+                    ),
+                    _InfoTile(
+                      title: _l(widget.language, 'Номер устройства', 'Device number'),
+                      value: _snapshot!.deviceNumberHex,
+                    ),
+                    _InfoTile(
+                      title: _l(widget.language, 'Макс. толщина', 'Max thickness'),
+                      value: '${_snapshot!.maxMeasureThickness}',
+                    ),
+                    _InfoTile(
+                      title: _l(widget.language, 'Низкий заряд', 'Low battery threshold'),
+                      value: '${_snapshot!.lowBatteryThreshold}',
+                    ),
+                    _InfoTile(
+                      title: _l(widget.language, 'Батарея', 'Battery result'),
+                      value: '${_snapshot!.batteryResult}',
+                    ),
+                  ],
+                ),
+    );
+  }
+}
+
+class AppInfoScreen extends StatefulWidget {
+  const AppInfoScreen({
+    super.key,
+    required this.language,
+    required this.service,
+  });
+
+  final AppLanguage language;
+  final ThicknessGaugeService service;
+
+  @override
+  State<AppInfoScreen> createState() => _AppInfoScreenState();
+}
+
+class _AppInfoScreenState extends State<AppInfoScreen> {
+  AppInfoSnapshot? _snapshot;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final AppInfoSnapshot snapshot = await widget.service.getAppInfo();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _snapshot = snapshot;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppInfoSnapshot? snapshot = _snapshot;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_l(widget.language, 'О приложении', 'About the app')),
+      ),
+      body: snapshot == null
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: <Widget>[
+                _InfoTile(
+                  title: _l(widget.language, 'Приложение', 'Application'),
+                  value: snapshot.appName,
+                ),
+                _InfoTile(
+                  title: _l(widget.language, 'Пакет', 'Package'),
+                  value: snapshot.packageName,
+                ),
+                _InfoTile(
+                  title: _l(widget.language, 'Версия', 'Version'),
+                  value: snapshot.versionName,
+                ),
+                _InfoTile(
+                  title:
+                      _l(widget.language, 'Поддерживаемые приборы', 'Supported devices'),
+                  value: 'CarSys Avtopodbor, CarSys Avtoexpert',
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class SupportScreen extends StatelessWidget {
+  const SupportScreen({
+    super.key,
+    required this.language,
+    required this.onOpenManual,
+    required this.onOpenSupport,
+  });
+
+  final AppLanguage language;
+  final VoidCallback onOpenManual;
+  final VoidCallback onOpenSupport;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_l(language, 'Поддержка', 'Support')),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: <Widget>[
+          _ActionCard(
+            title: _l(language, 'Руководство пользователя', 'User manual'),
+            subtitle: 'https://car-sys.com/ru/android-app-ru/',
+            onTap: onOpenManual,
+          ),
+          const SizedBox(height: 12),
+          _ActionCard(
+            title: _l(language, 'Техническая поддержка', 'Technical support'),
+            subtitle: 'https://car-sys.com/ru/garantia/',
+            onTap: onOpenSupport,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class DebugInfoScreen extends StatefulWidget {
+  const DebugInfoScreen({
+    super.key,
+    required this.language,
+    required this.logs,
+    required this.onClear,
+  });
+
+  final AppLanguage language;
+  final List<String> logs;
+  final VoidCallback onClear;
+
+  @override
+  State<DebugInfoScreen> createState() => _DebugInfoScreenState();
+}
+
+class _DebugInfoScreenState extends State<DebugInfoScreen> {
+
+  @override
+  Widget build(BuildContext context) {
+    final String text = widget.logs.isEmpty ? '-' : widget.logs.join('\n');
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_l(widget.language, 'Отладочная информация', 'Debug information')),
+        actions: <Widget>[
+          IconButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: text));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(_l(widget.language, 'Лог скопирован', 'Log copied'))),
+              );
+            },
+            icon: const Icon(Icons.copy_all_outlined),
+          ),
+          IconButton(
+            onPressed: () {
+              widget.onClear();
+              setState(() {});
+            },
+            icon: const Icon(Icons.delete_outline),
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: SelectableText(
+          text,
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 13, height: 1.4),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsSectionHeader extends StatelessWidget {
+  const _SettingsSectionHeader({
+    required this.title,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final String title;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        ),
+        TextButton(
+          onPressed: onAction,
+          child: Text(actionLabel),
+        ),
+      ],
+    );
+  }
+}
+
+class _BrandCard extends StatelessWidget {
+  const _BrandCard({
+    required this.language,
+    required this.brand,
+    required this.bodyNames,
+    required this.onAddModel,
+    required this.onRemoveBrand,
+    required this.onRemoveModel,
+  });
+
+  final AppLanguage language;
+  final ReportBrand brand;
+  final Map<String, String> bodyNames;
+  final VoidCallback onAddModel;
+  final VoidCallback onRemoveBrand;
+  final ValueChanged<ReportModel> onRemoveModel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ExpansionTile(
+        title: Text(brand.name),
+        subtitle: Text(
+          _l(language, 'Моделей: ${brand.models.length}', 'Models: ${brand.models.length}'),
+        ),
+        trailing: IconButton(
+          onPressed: onRemoveBrand,
+          icon: const Icon(Icons.delete_outline),
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: <Widget>[
+          for (final ReportModel model in brand.models)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(model.name),
+              subtitle: Text(bodyNames[model.defaultBodyId] ?? model.defaultBodyId),
+              trailing: IconButton(
+                onPressed: () => onRemoveModel(model),
+                icon: const Icon(Icons.close),
+              ),
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: onAddModel,
+              icon: const Icon(Icons.add),
+              label: Text(_l(language, 'Добавить модель', 'Add model')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NamedOptionCardList extends StatelessWidget {
+  const _NamedOptionCardList({
+    required this.language,
+    required this.items,
+    required this.emptyLabel,
+    required this.onRemove,
+  });
+
+  final AppLanguage language;
+  final List<NamedOption> items;
+  final String emptyLabel;
+  final ValueChanged<NamedOption> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(emptyLabel),
+        ),
+      );
+    }
+    return Column(
+      children: items.map((NamedOption item) {
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            title: Text(item.name),
+            trailing: IconButton(
+              onPressed: () => onRemove(item),
+              icon: const Icon(Icons.delete_outline),
+            ),
+          ),
+        );
+      }).toList(growable: false),
+    );
+  }
+}
+
+class _CalibrationCard extends StatelessWidget {
+  const _CalibrationCard({
+    required this.language,
+    required this.title,
+    required this.snapshot,
+    required this.onClear,
+  });
+
+  final AppLanguage language;
+  final String title;
+  final DeviceCalibrationSnapshot? snapshot;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final DeviceCalibrationSnapshot? data = snapshot;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+                ),
+                TextButton(
+                  onPressed: onClear,
+                  child: Text(_l(language, 'Очистить', 'Clear')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (data == null)
+              Text(_l(language, 'Нет данных', 'No data'))
+            else
+              Table(
+                columnWidths: const <int, TableColumnWidth>{
+                  0: IntrinsicColumnWidth(),
+                  1: FlexColumnWidth(),
+                  2: FlexColumnWidth(),
+                },
+                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                children: <TableRow>[
+                  TableRow(
+                    children: <Widget>[
+                      _TableHeaderCell(text: '#'),
+                      _TableHeaderCell(text: _l(language, 'Значение', 'Value')),
+                      _TableHeaderCell(text: _l(language, 'Отображение', 'Display')),
+                    ],
+                  ),
+                  for (int index = 0; index < data.values.length; index++)
+                    TableRow(
+                      children: <Widget>[
+                        _TableValueCell(text: '${index + 1}'),
+                        _TableValueCell(text: '${data.values[index]}'),
+                        _TableValueCell(text: '${data.displays[index]}'),
+                      ],
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoTile extends StatelessWidget {
+  const _InfoTile({
+    required this.title,
+    required this.value,
+  });
+
+  final String title;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        title: Text(title),
+        subtitle: Text(value),
+      ),
+    );
+  }
+}
+
+class _ActionCard extends StatelessWidget {
+  const _ActionCard({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        onTap: onTap,
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+      ),
+    );
+  }
+}
+
+class _CompactInfoChip extends StatelessWidget {
+  const _CompactInfoChip({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Chip(label: Text('$label: $value'));
+  }
+}
+
+class _TableHeaderCell extends StatelessWidget {
+  const _TableHeaderCell({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Text(
+        text,
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+class _TableValueCell extends StatelessWidget {
+  const _TableValueCell({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Text(text),
+    );
+  }
+}
+
+class _ModelInputResult {
+  const _ModelInputResult({
+    required this.name,
+    required this.defaultBodyId,
+  });
+
+  final String name;
+  final String defaultBodyId;
+}
+
+class _ModelInputDialog extends StatefulWidget {
+  const _ModelInputDialog({
+    required this.language,
+    required this.bodies,
+  });
+
+  final AppLanguage language;
+  final List<CarBodyOption> bodies;
+
+  @override
+  State<_ModelInputDialog> createState() => _ModelInputDialogState();
+}
+
+class _ModelInputDialogState extends State<_ModelInputDialog> {
+  final TextEditingController _controller = TextEditingController();
+  late String _selectedBodyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedBodyId = widget.bodies.first.id;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(_l(widget.language, 'Новая модель', 'New model')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          TextField(
+            controller: _controller,
+            decoration: InputDecoration(
+              labelText: _l(widget.language, 'Название модели', 'Model name'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: _selectedBodyId,
+            decoration: InputDecoration(
+              labelText: _l(widget.language, 'Кузов по умолчанию', 'Default body'),
+            ),
+            items: widget.bodies.map((CarBodyOption body) {
+              return DropdownMenuItem<String>(
+                value: body.id,
+                child: Text(body.name),
+              );
+            }).toList(growable: false),
+            onChanged: (String? value) {
+              if (value == null) {
+                return;
+              }
+              setState(() {
+                _selectedBodyId = value;
+              });
+            },
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(_l(widget.language, 'Отмена', 'Cancel')),
+        ),
+        FilledButton(
+          onPressed: () {
+            final String value = _controller.text.trim();
+            if (value.isEmpty) {
+              return;
+            }
+            Navigator.of(context).pop(
+              _ModelInputResult(
+                name: value,
+                defaultBodyId: _selectedBodyId,
+              ),
+            );
+          },
+          child: Text(_l(widget.language, 'Сохранить', 'Save')),
+        ),
+      ],
+    );
+  }
+}
+
+Future<String?> _showTextInputDialog(
+  BuildContext context, {
+  required String title,
+  required String label,
+}) {
+  final TextEditingController controller = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (BuildContext context) {
+      return AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          decoration: InputDecoration(labelText: label),
+          autofocus: true,
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final String value = controller.text.trim();
+              if (value.isEmpty) {
+                return;
+              }
+              Navigator.of(context).pop(value);
+            },
+            child: const Text('OK'),
+          ),
+        ],
+      );
+    },
+  ).whenComplete(controller.dispose);
+}

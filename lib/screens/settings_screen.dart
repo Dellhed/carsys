@@ -37,7 +37,17 @@ class SettingsScreen extends StatefulWidget {
     required this.onShowStatisticsChanged,
     required this.onUseDeviceSettingsChanged,
     required this.onSoundNotificationsChanged,
+    this.onReportSettingsTap,
+    this.onManualTap,
     this.onRangeTap,
+    this.onCalibrationsTap,
+    this.onZincDetectorTap,
+    this.onMagneticDetectorTap,
+    this.onHintsTap,
+    this.onGaugeInfoTap,
+    this.onAppInfoTap,
+    this.onSupportTap,
+    this.onDebugTap,
   });
 
   final AppLanguage language;
@@ -52,7 +62,17 @@ class SettingsScreen extends StatefulWidget {
   final ValueChanged<bool> onShowStatisticsChanged;
   final ValueChanged<bool> onUseDeviceSettingsChanged;
   final ValueChanged<bool> onSoundNotificationsChanged;
+  final VoidCallback? onReportSettingsTap;
+  final VoidCallback? onManualTap;
   final VoidCallback? onRangeTap;
+  final VoidCallback? onCalibrationsTap;
+  final VoidCallback? onZincDetectorTap;
+  final VoidCallback? onMagneticDetectorTap;
+  final VoidCallback? onHintsTap;
+  final VoidCallback? onGaugeInfoTap;
+  final VoidCallback? onAppInfoTap;
+  final VoidCallback? onSupportTap;
+  final VoidCallback? onDebugTap;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -108,6 +128,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               reportTitle: strings.settingsReportTemplateCard,
               manualTitle: strings.settingsManualCard,
               isDark: isDark,
+              onReportTap: widget.onReportSettingsTap,
+              onManualTap: widget.onManualTap,
             ),
             const SizedBox(height: 8),
             _SettingsValueTile(
@@ -197,14 +219,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
               isDark: isDark,
               onTap: widget.onRangeTap,
             ),
-            _SettingsArrowTile(title: strings.settingsCalibrations, isDark: isDark),
-            _SettingsArrowTile(title: strings.settingsZincDetector, isDark: isDark),
-            _SettingsArrowTile(title: strings.settingsMagneticDetector, isDark: isDark),
-            _SettingsArrowTile(title: strings.settingsHints, isDark: isDark),
-            _SettingsArrowTile(title: strings.settingsGaugeInfo, isDark: isDark),
-            _SettingsArrowTile(title: strings.settingsAppInfo, isDark: isDark),
-            _SettingsArrowTile(title: strings.settingsSupport, isDark: isDark),
-            _SettingsArrowTile(title: strings.settingsDebug, isDark: isDark),
+            _SettingsArrowTile(
+              title: strings.settingsCalibrations,
+              isDark: isDark,
+              onTap: widget.onCalibrationsTap,
+            ),
+            _SettingsArrowTile(
+              title: strings.settingsZincDetector,
+              isDark: isDark,
+              onTap: widget.onZincDetectorTap,
+            ),
+            _SettingsArrowTile(
+              title: strings.settingsMagneticDetector,
+              isDark: isDark,
+              onTap: widget.onMagneticDetectorTap,
+            ),
+            _SettingsArrowTile(
+              title: strings.settingsHints,
+              isDark: isDark,
+              onTap: widget.onHintsTap,
+            ),
+            _SettingsArrowTile(
+              title: strings.settingsGaugeInfo,
+              isDark: isDark,
+              onTap: widget.onGaugeInfoTap,
+            ),
+            _SettingsArrowTile(
+              title: strings.settingsAppInfo,
+              isDark: isDark,
+              onTap: widget.onAppInfoTap,
+            ),
+            _SettingsArrowTile(
+              title: strings.settingsSupport,
+              isDark: isDark,
+              onTap: widget.onSupportTap,
+            ),
+            _SettingsArrowTile(
+              title: strings.settingsDebug,
+              isDark: isDark,
+              onTap: widget.onDebugTap,
+            ),
           ],
         ),
       ),
@@ -863,25 +917,37 @@ class _TopCardsRow extends StatelessWidget {
     required this.reportTitle,
     required this.manualTitle,
     required this.isDark,
+    this.onReportTap,
+    this.onManualTap,
   });
 
   final String reportTitle;
   final String manualTitle;
   final bool isDark;
+  final VoidCallback? onReportTap;
+  final VoidCallback? onManualTap;
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      children: <Widget>[
-        Expanded(
-          child: _SettingsCard(title: reportTitle, isDark: isDark),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _SettingsCard(title: manualTitle, isDark: isDark),
-        ),
-      ],
-    );
+        children: <Widget>[
+          Expanded(
+            child: _SettingsCard(
+              title: reportTitle,
+              isDark: isDark,
+              onTap: onReportTap,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _SettingsCard(
+              title: manualTitle,
+              isDark: isDark,
+              onTap: onManualTap,
+            ),
+          ),
+        ],
+      );
   }
 }
 
@@ -889,31 +955,40 @@ class _SettingsCard extends StatelessWidget {
   const _SettingsCard({
     required this.title,
     required this.isDark,
+    this.onTap,
   });
 
   final String title;
   final bool isDark;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 108,
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1C2128) : const Color(0xFFF1F4FA),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: isDark ? const Color(0xFF2D3640) : const Color(0xFFDDE3EE),
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        title,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: isDark ? const Color(0xFFF5F7FA) : const Color(0xFF322A2A),
-          fontSize: 15,
-          height: 1.15,
-          fontWeight: FontWeight.w700,
+        onTap: onTap,
+        child: Container(
+          height: 108,
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1C2128) : const Color(0xFFF1F4FA),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isDark ? const Color(0xFF2D3640) : const Color(0xFFDDE3EE),
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: isDark ? const Color(0xFFF5F7FA) : const Color(0xFF322A2A),
+              fontSize: 15,
+              height: 1.15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
       ),
     );
@@ -1012,35 +1087,44 @@ class _SettingsArrowTile extends StatelessWidget {
   const _SettingsArrowTile({
     required this.title,
     this.isDark = false,
+    this.onTap,
   });
 
   final String title;
   final bool isDark;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
-      decoration: _tileDecoration(isDark),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                color: isDark ? const Color(0xFFF5F7FA) : const Color(0xFF2E2626),
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
+          decoration: _tileDecoration(isDark),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: isDark ? const Color(0xFFF5F7FA) : const Color(0xFF2E2626),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-            ),
+              Icon(
+                Icons.chevron_right,
+                color: isDark ? Color(0xFF7C8795) : Color(0xFFC5CBD5),
+                size: 18,
+              ),
+            ],
           ),
-          Icon(
-            Icons.chevron_right,
-            color: isDark ? Color(0xFF7C8795) : Color(0xFFC5CBD5),
-            size: 18,
-          ),
-        ],
+        ),
       ),
     );
   }

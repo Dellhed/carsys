@@ -11,6 +11,9 @@ dependencies:
     sdk: flutter
   audioplayers: ^6.1.0
   flutter_svg: ^2.0.10+1
+  pdf: ^3.11.1
+  printing: ^5.13.2
+  share_plus: ^10.0.3
 
 dev_dependencies:
   flutter_test:

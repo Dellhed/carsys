@@ -226,6 +226,7 @@ class ReportMeasurementRecord {
     required this.statusMessage,
     required this.colorHex,
     required this.measuredAt,
+    this.note = '',
   });
 
   final String partId;
@@ -238,6 +239,7 @@ class ReportMeasurementRecord {
   final String statusMessage;
   final String colorHex;
   final DateTime measuredAt;
+  final String note;
 
   double get valueMm => valueMicrons / 1000;
 }
