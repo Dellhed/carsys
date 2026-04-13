@@ -90,6 +90,13 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
   bool get _isEnglish => widget.language == AppLanguage.english;
   AppStrings get _s => AppStrings.of(widget.language);
 
+  void _showMessage(String message) {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   void _enterEditMode() => setState(() => _editMode = true);
 
   void _cancelEdit() {
@@ -121,6 +128,14 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
     setState(() => _exporting = true);
     try {
       await ReportExportService.exportPdf(widget.report, widget.language);
+      _showMessage(
+        _isEnglish ? 'PDF export dialog opened' : 'Диалог экспорта PDF открыт',
+      );
+    } catch (error, stackTrace) {
+      debugPrint('PDF export error: $error\n$stackTrace');
+      _showMessage(
+        _isEnglish ? 'Failed to export PDF: $error' : 'Не удалось экспортировать PDF: $error',
+      );
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -130,6 +145,13 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
     setState(() => _exporting = true);
     try {
       await ReportExportService.exportTxt(widget.report, widget.language);
+      _showMessage(
+        _isEnglish ? 'TXT export dialog opened' : 'Диалог экспорта TXT открыт',
+      );
+    } catch (error) {
+      _showMessage(
+        _isEnglish ? 'Failed to export TXT: $error' : 'Не удалось экспортировать TXT: $error',
+      );
     } finally {
       if (mounted) setState(() => _exporting = false);
     }

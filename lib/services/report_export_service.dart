@@ -118,7 +118,7 @@ class ReportExportService {
               _sectionHeader('${s.reportCommentField}:'),
               pw.SizedBox(height: 4),
               pw.Text(
-                report.metadata.comment!,
+                report.metadata.comment ?? '',
                 style: const pw.TextStyle(fontSize: 11),
               ),
               pw.SizedBox(height: 12),
