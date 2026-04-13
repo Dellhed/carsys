@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import cn.wch.ch9140lib.CH9140BluetoothManager
 import cn.wch.ch9140lib.callback.CH9140MTUCallback
@@ -105,6 +106,11 @@ class ThicknessGaugeBridge(
 
             "disconnect" -> {
                 disconnect()
+                result.success(null)
+            }
+
+            "setKeepScreenOn" -> {
+                setKeepScreenOn(call.argument<Boolean>("enabled") == true)
                 result.success(null)
             }
 
@@ -454,6 +460,16 @@ class ThicknessGaugeBridge(
             sendWrite(CMD_DEV_FE_CAL, intArrayOf(0, 0, 0, 0, 0, PACK_1))
         } else {
             sendWrite(CMD_DEV_NFE_CAL, intArrayOf(0, 0, 0, 0, 0, PACK_1))
+        }
+    }
+
+    private fun setKeepScreenOn(enabled: Boolean) {
+        activity.runOnUiThread {
+            if (enabled) {
+                activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
         }
     }
 

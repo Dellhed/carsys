@@ -46,6 +46,7 @@ class _AppShellState extends State<AppShell> {
   bool _isCreatingRange = false;
   bool _showStatistics = true;
   bool _useDeviceSettings = true;
+  bool _keepScreenOnWhenConnected = true;
   bool _soundNotifications = true;
   AppUnit _unit = AppUnit.millimeters;
   RangeItemData? _selectedRangeItem;
@@ -92,6 +93,7 @@ class _AppShellState extends State<AppShell> {
     unawaited(_loadReportCatalog());
     unawaited(_loadReportBodyTemplates());
     unawaited(_gaugeService.initialize());
+    unawaited(_syncKeepScreenOn());
   }
 
   @override
@@ -321,6 +323,19 @@ class _AppShellState extends State<AppShell> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error)),
       );
+    }
+    unawaited(_syncKeepScreenOn());
+  }
+
+  Future<void> _syncKeepScreenOn() async {
+    try {
+      await _gaugeService.setKeepScreenOn(
+        _keepScreenOnWhenConnected && _gaugeService.isConnected,
+      );
+    } on MissingPluginException {
+      // Ignore platforms without a native implementation.
+    } on PlatformException {
+      // Ignore optional UX failures from the native layer.
     }
   }
 
@@ -836,59 +851,6 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  Future<void> _openReportSettings() async {
-    final ReportSettingsEditResult? result =
-        await Navigator.of(context).push<ReportSettingsEditResult>(
-      MaterialPageRoute<ReportSettingsEditResult>(
-        builder: (BuildContext context) => ReportSettingsToolsScreen(
-          language: widget.language,
-          brands: _brands,
-          companies: _companies,
-          experts: _experts,
-          bodies: _bodies,
-          bodyTemplates: _bodyTemplates,
-        ),
-      ),
-    );
-    if (result == null || !mounted) {
-      return;
-    }
-    setState(() {
-      _brands = List<ReportBrand>.from(result.brands);
-      _companies
-        ..clear()
-        ..addAll(result.companies);
-      _experts
-        ..clear()
-        ..addAll(result.experts);
-      if (_companies.isEmpty) {
-        _companies.add(const NamedOption('Expert company'));
-      }
-      if (_experts.isEmpty) {
-        _experts.add(const NamedOption('Ivan Ivanov'));
-      }
-      if (result.resetSelections) {
-        _draft = ReportDraft(
-          company: _companies.first.name,
-          expert: _experts.first.name,
-        );
-      } else {
-        final String company = _companies.any(
-          (NamedOption item) => item.name == _draft.company,
-        )
-            ? (_draft.company ?? _companies.first.name)
-            : _companies.first.name;
-        final String expert = _experts.any(
-          (NamedOption item) => item.name == _draft.expert,
-        )
-            ? (_draft.expert ?? _experts.first.name)
-            : _experts.first.name;
-        _draft = _draft.copyWith(company: company, expert: expert);
-      }
-    });
-    _appendDebugLog('report_settings_updated');
-  }
-
   Future<void> _openManual() async {
     await _gaugeService.openUrl('https://car-sys.com/ru/android-app-ru/');
   }
@@ -982,6 +944,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     _gaugeService.removeListener(_handleGaugeChanged);
+    unawaited(_gaugeService.setKeepScreenOn(false));
     _audioPlayer.dispose();
     _gaugeService.dispose();
     super.dispose();
@@ -1016,6 +979,7 @@ class _AppShellState extends State<AppShell> {
           )
         : ReportMeasurementScreen(
             language: widget.language,
+            theme: widget.theme,
             session: _activeSession!,
             isConnected: _homeState == HomeScreenState.connected,
             hasLiveMeasurement: selectedRecord != null || liveMeasurement != null,
@@ -1087,6 +1051,7 @@ class _AppShellState extends State<AppShell> {
               unit: _unit,
               showStatistics: _showStatistics,
               useDeviceSettings: _useDeviceSettings,
+              keepScreenOnWhenConnected: _keepScreenOnWhenConnected,
               soundNotifications: _soundNotifications,
               onLanguageChanged: widget.onLanguageChanged,
               onThemeChanged: widget.onThemeChanged,
@@ -1105,12 +1070,17 @@ class _AppShellState extends State<AppShell> {
                   _useDeviceSettings = value;
                 });
               },
+              onKeepScreenOnWhenConnectedChanged: (bool value) {
+                setState(() {
+                  _keepScreenOnWhenConnected = value;
+                });
+                unawaited(_syncKeepScreenOn());
+              },
               onSoundNotificationsChanged: (bool value) {
                 setState(() {
                   _soundNotifications = value;
                 });
               },
-              onReportSettingsTap: _openReportSettings,
               onManualTap: _openManual,
               onRangeTap: _openRangeBoundaries,
               onCalibrationsTap: () {

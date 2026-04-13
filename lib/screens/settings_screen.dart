@@ -30,14 +30,15 @@ class SettingsScreen extends StatefulWidget {
     required this.unit,
     required this.showStatistics,
     required this.useDeviceSettings,
+    required this.keepScreenOnWhenConnected,
     required this.soundNotifications,
     required this.onLanguageChanged,
     required this.onThemeChanged,
     required this.onUnitChanged,
     required this.onShowStatisticsChanged,
     required this.onUseDeviceSettingsChanged,
+    required this.onKeepScreenOnWhenConnectedChanged,
     required this.onSoundNotificationsChanged,
-    this.onReportSettingsTap,
     this.onManualTap,
     this.onRangeTap,
     this.onCalibrationsTap,
@@ -55,14 +56,15 @@ class SettingsScreen extends StatefulWidget {
   final AppUnit unit;
   final bool showStatistics;
   final bool useDeviceSettings;
+  final bool keepScreenOnWhenConnected;
   final bool soundNotifications;
   final ValueChanged<AppLanguage> onLanguageChanged;
   final ValueChanged<AppThemeVariant> onThemeChanged;
   final ValueChanged<AppUnit> onUnitChanged;
   final ValueChanged<bool> onShowStatisticsChanged;
   final ValueChanged<bool> onUseDeviceSettingsChanged;
+  final ValueChanged<bool> onKeepScreenOnWhenConnectedChanged;
   final ValueChanged<bool> onSoundNotificationsChanged;
-  final VoidCallback? onReportSettingsTap;
   final VoidCallback? onManualTap;
   final VoidCallback? onRangeTap;
   final VoidCallback? onCalibrationsTap;
@@ -124,12 +126,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: <Widget>[
             _SettingsHeader(title: strings.settingsTitle, isDark: isDark),
             const SizedBox(height: 10),
-            _TopCardsRow(
-              reportTitle: strings.settingsReportTemplateCard,
-              manualTitle: strings.settingsManualCard,
+            _SettingsCard(
+              title: strings.settingsManualCard,
               isDark: isDark,
-              onReportTap: widget.onReportSettingsTap,
-              onManualTap: widget.onManualTap,
+              onTap: widget.onManualTap,
             ),
             const SizedBox(height: 8),
             _SettingsValueTile(
@@ -170,11 +170,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 );
               },
             ),
-            _SettingsValueTile(
-              title: strings.settingsTemplate,
-              subtitle: strings.settingsTemplateSubtitle,
-              isDark: isDark,
-            ),
             _SettingsSwitchTile(
               title: strings.settingsStats,
               value: widget.showStatistics,
@@ -186,6 +181,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: widget.useDeviceSettings,
               isDark: isDark,
               onChanged: widget.onUseDeviceSettingsChanged,
+            ),
+            _SettingsSwitchTile(
+              title: strings.settingsKeepScreenOn,
+              value: widget.keepScreenOnWhenConnected,
+              isDark: isDark,
+              onChanged: widget.onKeepScreenOnWhenConnectedChanged,
             ),
             _SettingsSwitchTile(
               title: strings.settingsSound,
@@ -912,45 +913,6 @@ class _SettingsHeader extends StatelessWidget {
   }
 }
 
-class _TopCardsRow extends StatelessWidget {
-  const _TopCardsRow({
-    required this.reportTitle,
-    required this.manualTitle,
-    required this.isDark,
-    this.onReportTap,
-    this.onManualTap,
-  });
-
-  final String reportTitle;
-  final String manualTitle;
-  final bool isDark;
-  final VoidCallback? onReportTap;
-  final VoidCallback? onManualTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-        children: <Widget>[
-          Expanded(
-            child: _SettingsCard(
-              title: reportTitle,
-              isDark: isDark,
-              onTap: onReportTap,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _SettingsCard(
-              title: manualTitle,
-              isDark: isDark,
-              onTap: onManualTap,
-            ),
-          ),
-        ],
-      );
-  }
-}
-
 class _SettingsCard extends StatelessWidget {
   const _SettingsCard({
     required this.title,
@@ -1000,14 +962,12 @@ class _SettingsValueTile extends StatelessWidget {
     required this.title,
     this.isDark = false,
     this.value,
-    this.subtitle,
     this.onTap,
   });
 
   final String title;
   final bool isDark;
   final String? value;
-  final String? subtitle;
   final VoidCallback? onTap;
 
   @override
@@ -1035,17 +995,6 @@ class _SettingsValueTile extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (subtitle != null) ...<Widget>[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle!,
-                        style: TextStyle(
-                          color: isDark ? const Color(0xFF96A0AD) : const Color(0xFF8D949E),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

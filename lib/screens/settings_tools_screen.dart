@@ -687,12 +687,26 @@ class _GaugeInfoScreenState extends State<GaugeInfoScreen> {
     setState(() {
       _loading = true;
     });
-    final DeviceInfoSnapshot snapshot = await widget.service.readDeviceInfo();
+    try {
+      final DeviceInfoSnapshot snapshot = await widget.service
+          .readDeviceInfo()
+          .timeout(const Duration(seconds: 5));
+      if (mounted) {
+        setState(() {
+          _snapshot = snapshot;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _snapshot = null;
+        });
+      }
+    }
     if (!mounted) {
       return;
     }
     setState(() {
-      _snapshot = snapshot;
       _loading = false;
     });
   }

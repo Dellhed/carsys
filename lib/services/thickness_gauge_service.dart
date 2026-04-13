@@ -143,6 +143,13 @@ class ThicknessGaugeService extends ChangeNotifier {
     await _methods.invokeMethod<void>('disconnect');
   }
 
+  Future<void> setKeepScreenOn(bool enabled) async {
+    await _methods.invokeMethod<void>(
+      'setKeepScreenOn',
+      <String, Object?>{'enabled': enabled},
+    );
+  }
+
   Future<void> openUrl(String url) async {
     await _methods.invokeMethod<void>(
       'openUrl',

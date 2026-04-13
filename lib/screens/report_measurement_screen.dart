@@ -10,6 +10,7 @@ class ReportMeasurementScreen extends StatelessWidget {
   const ReportMeasurementScreen({
     super.key,
     required this.language,
+    required this.theme,
     required this.session,
     required this.isConnected,
     required this.hasLiveMeasurement,
@@ -25,6 +26,7 @@ class ReportMeasurementScreen extends StatelessWidget {
   });
 
   final AppLanguage language;
+  final AppThemeVariant theme;
   final ActiveReportSession session;
   final bool isConnected;
   final bool hasLiveMeasurement;
@@ -48,14 +50,17 @@ class ReportMeasurementScreen extends StatelessWidget {
             (ReportPartTemplate? item) => item?.id == session.selectedPartId,
             orElse: () => null,
           );
+    final _MeasurementColors colors =
+        _MeasurementColors.of(theme == AppThemeVariant.dark);
 
     return ColoredBox(
-      color: const Color(0xFF141117),
+      color: colors.pageBackground,
       child: SafeArea(
         child: Column(
           children: <Widget>[
             _Header(
-              title: _isRussian ? '\u0418\u0437\u043c\u0435\u0440\u0435\u043d\u0438\u044f' : 'Measurements',
+              title: _isRussian ? 'Измерения' : 'Measurements',
+              colors: colors,
               onBackPressed: onBackPressed,
               onFinishPressed: onFinishPressed,
             ),
@@ -71,6 +76,7 @@ class ReportMeasurementScreen extends StatelessWidget {
                     liveValueLabel: liveValueLabel,
                     liveStatusMessage: liveStatusMessage,
                     isConnected: isConnected,
+                    colors: colors,
                   ),
                   const SizedBox(height: 10),
                   _SchemeCanvas(
@@ -78,6 +84,7 @@ class ReportMeasurementScreen extends StatelessWidget {
                     selectedPart: selectedPart,
                     onPointSelected: onPointSelected,
                     isRussian: _isRussian,
+                    colors: colors,
                   ),
                   const SizedBox(height: 14),
                   ...session.template.parts.map(
@@ -90,6 +97,7 @@ class ReportMeasurementScreen extends StatelessWidget {
                             .length,
                         totalCount: part.points.length,
                         isSelected: session.selectedPartId == part.id,
+                        colors: colors,
                         onTap: () => onPartSelected(part.id),
                       ),
                     ),
@@ -97,17 +105,17 @@ class ReportMeasurementScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   _ActionButton(
                     label: _isRussian
-                        ? '\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u0442\u0435\u043a\u0443\u0449\u0435\u0435 \u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435'
+                        ? 'Сохранить текущее значение'
                         : 'Save current value',
                     filled: true,
+                    colors: colors,
                     onPressed: selectedPart == null ? null : onCapturePressed,
                   ),
                   const SizedBox(height: 12),
                   _ActionButton(
-                    label: _isRussian
-                        ? '\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044c \u043e\u0442\u0447\u0435\u0442'
-                        : 'Finish report',
+                    label: _isRussian ? 'Завершить отчет' : 'Finish report',
                     filled: false,
+                    colors: colors,
                     onPressed: onFinishPressed,
                   ),
                 ],
@@ -123,11 +131,13 @@ class ReportMeasurementScreen extends StatelessWidget {
 class _Header extends StatelessWidget {
   const _Header({
     required this.title,
+    required this.colors,
     required this.onBackPressed,
     required this.onFinishPressed,
   });
 
   final String title;
+  final _MeasurementColors colors;
   final VoidCallback onBackPressed;
   final VoidCallback onFinishPressed;
 
@@ -139,14 +149,14 @@ class _Header extends StatelessWidget {
         children: <Widget>[
           IconButton(
             onPressed: onBackPressed,
-            icon: const Icon(Icons.arrow_back, color: Colors.white, size: 28),
+            icon: Icon(Icons.arrow_back, color: colors.headerColor, size: 28),
           ),
           Expanded(
             child: Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFFD7D2DE),
+              style: TextStyle(
+                color: colors.headerColor,
                 fontSize: 20,
                 fontWeight: FontWeight.w500,
               ),
@@ -154,7 +164,7 @@ class _Header extends StatelessWidget {
           ),
           IconButton(
             onPressed: onFinishPressed,
-            icon: const Icon(Icons.arrow_forward, color: Colors.white, size: 28),
+            icon: Icon(Icons.arrow_forward, color: colors.headerColor, size: 28),
           ),
         ],
       ),
@@ -171,6 +181,7 @@ class _MeasurementPanel extends StatelessWidget {
     required this.liveValueLabel,
     required this.liveStatusMessage,
     required this.isConnected,
+    required this.colors,
   });
 
   final bool isRussian;
@@ -180,6 +191,7 @@ class _MeasurementPanel extends StatelessWidget {
   final String liveValueLabel;
   final String liveStatusMessage;
   final bool isConnected;
+  final _MeasurementColors colors;
 
   @override
   Widget build(BuildContext context) {
@@ -188,9 +200,9 @@ class _MeasurementPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF0E0B11),
+        color: colors.panelBackground,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE7E0EF), width: 1.2),
+        border: Border.all(color: colors.panelBorder, width: 1.2),
       ),
       child: Column(
         children: <Widget>[
@@ -198,19 +210,19 @@ class _MeasurementPanel extends StatelessWidget {
             children: <Widget>[
               Text(
                 pointLabel,
-                style: const TextStyle(
-                  color: Color(0xFFD8D0DD),
+                style: TextStyle(
+                  color: colors.primaryText,
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const Spacer(),
-              const Icon(Icons.access_time, color: Color(0xFFE7E0EF), size: 20),
+              Icon(Icons.access_time, color: colors.panelBorder, size: 20),
               const SizedBox(width: 6),
               Text(
                 hasLiveMeasurement ? displayTimeLabel : '--:--',
-                style: const TextStyle(
-                  color: Color(0xFFD8D0DD),
+                style: TextStyle(
+                  color: colors.primaryText,
                   fontSize: 18,
                   fontWeight: FontWeight.w500,
                 ),
@@ -227,9 +239,7 @@ class _MeasurementPanel extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isConnected
-                        ? const Color(0xFF76FF86)
-                        : const Color(0xFFE7E0EF),
+                    color: isConnected ? const Color(0xFF76FF86) : colors.panelBorder,
                   ),
                 ),
               ),
@@ -240,8 +250,8 @@ class _MeasurementPanel extends StatelessWidget {
                     children: <InlineSpan>[
                       TextSpan(
                         text: hasLiveMeasurement ? liveParts.value : '----',
-                        style: const TextStyle(
-                          color: Color(0xFFF2EEF6),
+                        style: TextStyle(
+                          color: colors.valueText,
                           fontSize: 34,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.2,
@@ -250,8 +260,8 @@ class _MeasurementPanel extends StatelessWidget {
                       if (hasLiveMeasurement)
                         TextSpan(
                           text: liveParts.unit,
-                          style: const TextStyle(
-                            color: Color(0xFFD8D0DD),
+                          style: TextStyle(
+                            color: colors.primaryText,
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
                           ),
@@ -271,10 +281,10 @@ class _MeasurementPanel extends StatelessWidget {
               hasLiveMeasurement
                   ? liveStatusMessage.toUpperCase()
                   : (isRussian
-                      ? '\u041d\u0415\u0422 \u0414\u0410\u041d\u041d\u042b\u0425 \u0421 \u0422\u041e\u041b\u0429\u0418\u041d\u041e\u041c\u0415\u0420\u0410'
+                      ? 'НЕТ ДАННЫХ С ТОЛЩИНОМЕРА'
                       : 'NO LIVE DATA FROM GAUGE'),
-              style: const TextStyle(
-                color: Color(0xFFA8A1AD),
+              style: TextStyle(
+                color: colors.secondaryText,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.4,
@@ -311,20 +321,23 @@ class _SchemeCanvas extends StatelessWidget {
     required this.selectedPart,
     required this.onPointSelected,
     required this.isRussian,
+    required this.colors,
   });
 
   final ActiveReportSession session;
   final ReportPartTemplate? selectedPart;
   final ValueChanged<String> onPointSelected;
   final bool isRussian;
+  final _MeasurementColors colors;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(2),
+        color: colors.schemeBackground,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.schemeBorder),
       ),
       child: selectedPart == null
           ? _BodyOverview(template: session.template)
@@ -333,6 +346,7 @@ class _SchemeCanvas extends StatelessWidget {
               selectedPart: selectedPart!,
               onPointSelected: onPointSelected,
               isRussian: isRussian,
+              colors: colors,
             ),
     );
   }
@@ -361,12 +375,14 @@ class _SelectedPartView extends StatelessWidget {
     required this.selectedPart,
     required this.onPointSelected,
     required this.isRussian,
+    required this.colors,
   });
 
   final ActiveReportSession session;
   final ReportPartTemplate selectedPart;
   final ValueChanged<String> onPointSelected;
   final bool isRussian;
+  final _MeasurementColors colors;
 
   @override
   Widget build(BuildContext context) {
@@ -381,8 +397,8 @@ class _SelectedPartView extends StatelessWidget {
       children: <Widget>[
         Text(
           selectedPart.label,
-          style: const TextStyle(
-            color: Color(0xFF111015),
+          style: TextStyle(
+            color: colors.schemeTitle,
             fontSize: 17,
             fontWeight: FontWeight.w700,
           ),
@@ -390,10 +406,10 @@ class _SelectedPartView extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           isRussian
-              ? '\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0442\u043e\u0447\u043a\u0443 \u043d\u0430 \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u043e\u0439 \u0434\u0435\u0442\u0430\u043b\u0438'
+              ? 'Выберите точку на выбранной детали'
               : 'Choose a point on the selected part',
-          style: const TextStyle(
-            color: Color(0xFF6F6974),
+          style: TextStyle(
+            color: colors.schemeSubtitle,
             fontSize: 13,
             fontWeight: FontWeight.w500,
           ),
@@ -411,7 +427,7 @@ class _SelectedPartView extends StatelessWidget {
                   Positioned.fill(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        border: Border.all(color: const Color(0xFFE9E5EC)),
+                        border: Border.all(color: colors.schemeBorder),
                       ),
                     ),
                   ),
@@ -455,6 +471,7 @@ class _SelectedPartView extends StatelessWidget {
                           number: point.number,
                           isSelected: isSelected,
                           isSaved: isSaved,
+                          darkMode: colors.isDark,
                         ),
                       ),
                     );
@@ -467,10 +484,10 @@ class _SelectedPartView extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           isRussian
-              ? '\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u043e: $savedCount/${selectedPart.points.length}'
+              ? 'Сохранено: $savedCount/${selectedPart.points.length}'
               : 'Saved: $savedCount/${selectedPart.points.length}',
-          style: const TextStyle(
-            color: Color(0xFF6F6974),
+          style: TextStyle(
+            color: colors.schemeSubtitle,
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
@@ -518,6 +535,7 @@ class _PartTile extends StatelessWidget {
     required this.savedCount,
     required this.totalCount,
     required this.isSelected,
+    required this.colors,
     required this.onTap,
   });
 
@@ -525,12 +543,13 @@ class _PartTile extends StatelessWidget {
   final int savedCount;
   final int totalCount;
   final bool isSelected;
+  final _MeasurementColors colors;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: isSelected ? const Color(0xFF2A2A2F) : const Color(0xFF111015),
+      color: isSelected ? colors.tileSelectedBackground : colors.tileBackground,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
@@ -539,12 +558,12 @@ class _PartTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE8E1EF), width: 1),
+            border: Border.all(color: colors.tileBorder),
           ),
           child: Text(
             '$label ($savedCount/$totalCount)',
-            style: const TextStyle(
-              color: Color(0xFFD8D1DE),
+            style: TextStyle(
+              color: colors.tileText,
               fontSize: 16,
               fontWeight: FontWeight.w700,
             ),
@@ -559,11 +578,13 @@ class _ActionButton extends StatelessWidget {
   const _ActionButton({
     required this.label,
     required this.filled,
+    required this.colors,
     required this.onPressed,
   });
 
   final String label;
   final bool filled;
+  final _MeasurementColors colors;
   final VoidCallback? onPressed;
 
   @override
@@ -574,12 +595,14 @@ class _ActionButton extends StatelessWidget {
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          disabledBackgroundColor: const Color(0xFF2E2A31),
-          disabledForegroundColor: const Color(0xFF85808A),
-          backgroundColor: filled ? const Color(0xFF0E0B11) : Colors.transparent,
-          foregroundColor: filled ? Colors.white : const Color(0xFFF5F0F7),
+          disabledBackgroundColor: colors.buttonDisabledBackground,
+          disabledForegroundColor: colors.buttonDisabledForeground,
+          backgroundColor: filled ? colors.buttonFilledBackground : Colors.transparent,
+          foregroundColor: filled
+              ? colors.buttonFilledForeground
+              : colors.buttonOutlineForeground,
           side: BorderSide(
-            color: filled ? const Color(0xFF0E0B11) : const Color(0xFFE8E1EF),
+            color: filled ? colors.buttonFilledBackground : colors.buttonOutlineBorder,
             width: 1.3,
           ),
           shape: RoundedRectangleBorder(
@@ -598,15 +621,17 @@ class _PointBadge extends StatelessWidget {
     required this.number,
     required this.isSelected,
     required this.isSaved,
+    required this.darkMode,
   });
 
   final int number;
   final bool isSelected;
   final bool isSaved;
+  final bool darkMode;
 
   @override
   Widget build(BuildContext context) {
-    Color borderColor = const Color(0xFF111015);
+    Color borderColor = darkMode ? const Color(0xFFE8E1EF) : const Color(0xFF111015);
     Color fillColor = Colors.white;
     Color textColor = const Color(0xFF111015);
 
@@ -637,5 +662,107 @@ class _PointBadge extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _MeasurementColors {
+  const _MeasurementColors({
+    required this.isDark,
+    required this.pageBackground,
+    required this.headerColor,
+    required this.panelBackground,
+    required this.panelBorder,
+    required this.primaryText,
+    required this.secondaryText,
+    required this.valueText,
+    required this.schemeBackground,
+    required this.schemeBorder,
+    required this.schemeTitle,
+    required this.schemeSubtitle,
+    required this.tileBackground,
+    required this.tileSelectedBackground,
+    required this.tileBorder,
+    required this.tileText,
+    required this.buttonFilledBackground,
+    required this.buttonFilledForeground,
+    required this.buttonOutlineBorder,
+    required this.buttonOutlineForeground,
+    required this.buttonDisabledBackground,
+    required this.buttonDisabledForeground,
+  });
+
+  final bool isDark;
+  final Color pageBackground;
+  final Color headerColor;
+  final Color panelBackground;
+  final Color panelBorder;
+  final Color primaryText;
+  final Color secondaryText;
+  final Color valueText;
+  final Color schemeBackground;
+  final Color schemeBorder;
+  final Color schemeTitle;
+  final Color schemeSubtitle;
+  final Color tileBackground;
+  final Color tileSelectedBackground;
+  final Color tileBorder;
+  final Color tileText;
+  final Color buttonFilledBackground;
+  final Color buttonFilledForeground;
+  final Color buttonOutlineBorder;
+  final Color buttonOutlineForeground;
+  final Color buttonDisabledBackground;
+  final Color buttonDisabledForeground;
+
+  static _MeasurementColors of(bool isDark) {
+    return isDark
+        ? const _MeasurementColors(
+            isDark: true,
+            pageBackground: Color(0xFF141117),
+            headerColor: Colors.white,
+            panelBackground: Color(0xFF0E0B11),
+            panelBorder: Color(0xFFE7E0EF),
+            primaryText: Color(0xFFD8D0DD),
+            secondaryText: Color(0xFFA8A1AD),
+            valueText: Color(0xFFF2EEF6),
+            schemeBackground: Colors.white,
+            schemeBorder: Color(0xFFE9E5EC),
+            schemeTitle: Color(0xFF111015),
+            schemeSubtitle: Color(0xFF6F6974),
+            tileBackground: Color(0xFF111015),
+            tileSelectedBackground: Color(0xFF2A2A2F),
+            tileBorder: Color(0xFFE8E1EF),
+            tileText: Color(0xFFD8D1DE),
+            buttonFilledBackground: Color(0xFF0E0B11),
+            buttonFilledForeground: Colors.white,
+            buttonOutlineBorder: Color(0xFFE8E1EF),
+            buttonOutlineForeground: Color(0xFFF5F0F7),
+            buttonDisabledBackground: Color(0xFF2E2A31),
+            buttonDisabledForeground: Color(0xFF85808A),
+          )
+        : const _MeasurementColors(
+            isDark: false,
+            pageBackground: Color(0xFFF6F7FA),
+            headerColor: Color(0xFF201C24),
+            panelBackground: Colors.white,
+            panelBorder: Color(0xFFD9DFE8),
+            primaryText: Color(0xFF201C24),
+            secondaryText: Color(0xFF6C7480),
+            valueText: Color(0xFF111015),
+            schemeBackground: Colors.white,
+            schemeBorder: Color(0xFFDCE3EC),
+            schemeTitle: Color(0xFF111015),
+            schemeSubtitle: Color(0xFF6F6974),
+            tileBackground: Colors.white,
+            tileSelectedBackground: Color(0xFFEFF3F8),
+            tileBorder: Color(0xFFD9DFE8),
+            tileText: Color(0xFF201C24),
+            buttonFilledBackground: Color(0xFF1F2937),
+            buttonFilledForeground: Colors.white,
+            buttonOutlineBorder: Color(0xFFD9DFE8),
+            buttonOutlineForeground: Color(0xFF1F2937),
+            buttonDisabledBackground: Color(0xFFE7EBF1),
+            buttonDisabledForeground: Color(0xFF8A93A0),
+          );
   }
 }

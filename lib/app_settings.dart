@@ -47,6 +47,9 @@ class AppStrings {
   String get settingsDevice => isEnglish
       ? 'Use thickness gauge settings'
       : 'Использовать настройки толщиномера';
+  String get settingsKeepScreenOn => isEnglish
+      ? 'Keep screen on when gauge is connected'
+      : '\u041d\u0435 \u043e\u0442\u043a\u043b\u044e\u0447\u0430\u0442\u044c \u044d\u043a\u0440\u0430\u043d \u043f\u0440\u0438 \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u043d\u043e\u043c \u0442\u043e\u043b\u0449\u0438\u043d\u043e\u043c\u0435\u0440\u0435';
   String get settingsSound =>
       isEnglish ? 'Sound notifications' : 'Звуковые уведомления';
   String get settingsUnits =>
