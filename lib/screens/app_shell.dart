@@ -44,8 +44,7 @@ class _AppShellState extends State<AppShell> {
   HomeScreenState _homeState = HomeScreenState.disconnected;
   bool _showRangeBoundaries = false;
   bool _isCreatingRange = false;
-  bool _showStatistics = true;
-  bool _useDeviceSettings = true;
+  final bool _showStatistics = true;
   bool _keepScreenOnWhenConnected = true;
   bool _soundNotifications = true;
   AppUnit _unit = AppUnit.millimeters;
@@ -1049,8 +1048,6 @@ class _AppShellState extends State<AppShell> {
               language: widget.language,
               theme: widget.theme,
               unit: _unit,
-              showStatistics: _showStatistics,
-              useDeviceSettings: _useDeviceSettings,
               keepScreenOnWhenConnected: _keepScreenOnWhenConnected,
               soundNotifications: _soundNotifications,
               onLanguageChanged: widget.onLanguageChanged,
@@ -1058,16 +1055,6 @@ class _AppShellState extends State<AppShell> {
               onUnitChanged: (AppUnit unit) {
                 setState(() {
                   _unit = unit;
-                });
-              },
-              onShowStatisticsChanged: (bool value) {
-                setState(() {
-                  _showStatistics = value;
-                });
-              },
-              onUseDeviceSettingsChanged: (bool value) {
-                setState(() {
-                  _useDeviceSettings = value;
                 });
               },
               onKeepScreenOnWhenConnectedChanged: (bool value) {
@@ -1083,15 +1070,6 @@ class _AppShellState extends State<AppShell> {
               },
               onManualTap: _openManual,
               onRangeTap: _openRangeBoundaries,
-              onCalibrationsTap: () {
-                _pushSettingsTool(
-                  CalibrationSettingsScreen(
-                    language: widget.language,
-                    service: _gaugeService,
-                  ),
-                  'open_calibrations',
-                );
-              },
               onZincDetectorTap: () {
                 _pushSettingsTool(
                   DetectorSettingsScreen(
