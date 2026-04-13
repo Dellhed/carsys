@@ -126,10 +126,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: <Widget>[
             _SettingsHeader(title: strings.settingsTitle, isDark: isDark),
             const SizedBox(height: 10),
-            _SettingsCard(
-              title: strings.settingsManualCard,
+            _TopCardsRow(
+              leftTitle: strings.settingsReportTemplateCard,
+              rightTitle: strings.settingsDevice,
               isDark: isDark,
-              onTap: widget.onManualTap,
             ),
             const SizedBox(height: 8),
             _SettingsValueTile(
@@ -224,16 +224,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: strings.settingsCalibrations,
               isDark: isDark,
               onTap: widget.onCalibrationsTap,
-            ),
-            _SettingsArrowTile(
-              title: strings.settingsZincDetector,
-              isDark: isDark,
-              onTap: widget.onZincDetectorTap,
-            ),
-            _SettingsArrowTile(
-              title: strings.settingsMagneticDetector,
-              isDark: isDark,
-              onTap: widget.onMagneticDetectorTap,
             ),
             _SettingsArrowTile(
               title: strings.settingsHints,
@@ -913,44 +903,68 @@ class _SettingsHeader extends StatelessWidget {
   }
 }
 
+class _TopCardsRow extends StatelessWidget {
+  const _TopCardsRow({
+    required this.leftTitle,
+    required this.rightTitle,
+    required this.isDark,
+  });
+
+  final String leftTitle;
+  final String rightTitle;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: _SettingsCard(
+            title: leftTitle,
+            isDark: isDark,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _SettingsCard(
+            title: rightTitle,
+            isDark: isDark,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SettingsCard extends StatelessWidget {
   const _SettingsCard({
     required this.title,
     required this.isDark,
-    this.onTap,
   });
 
   final String title;
   final bool isDark;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Container(
+      height: 108,
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1C2128) : const Color(0xFFF1F4FA),
         borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: Container(
-          height: 108,
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1C2128) : const Color(0xFFF1F4FA),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isDark ? const Color(0xFF2D3640) : const Color(0xFFDDE3EE),
-            ),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: isDark ? const Color(0xFFF5F7FA) : const Color(0xFF322A2A),
-              fontSize: 15,
-              height: 1.15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+        border: Border.all(
+          color: isDark ? const Color(0xFF2D3640) : const Color(0xFFDDE3EE),
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        title,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: isDark ? const Color(0xFFF5F7FA) : const Color(0xFF322A2A),
+          fontSize: 15,
+          height: 1.15,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
