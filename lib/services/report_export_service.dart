@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -19,16 +18,21 @@ class ReportExportService {
     final AppStrings s = AppStrings.of(language);
     final _PdfText labels = _PdfText(language);
 
-    // Fonts with Cyrillic support (cached after first download).
-    final pw.Font font = await PdfGoogleFonts.notoSansRegular();
-    final pw.Font fontBold = await PdfGoogleFonts.notoSansBold();
+    // Fonts with Cyrillic support (bundled as assets, no internet required).
+    final pw.Font font = pw.Font.ttf(
+      await rootBundle.load('assets/fonts/NotoSans-Regular.ttf'),
+    );
+    final pw.Font fontBold = pw.Font.ttf(
+      await rootBundle.load('assets/fonts/NotoSans-Bold.ttf'),
+    );
 
     final pw.Document doc = pw.Document(
       theme: pw.ThemeData.withFont(base: font, bold: fontBold),
     );
 
-    final Map<String, List<ReportMeasurementRecord>> grouped =
-        _groupByPart(report.measurements);
+    final Map<String, List<ReportMeasurementRecord>> grouped = _groupByPart(
+      report.measurements,
+    );
 
     doc.addPage(
       pw.MultiPage(
@@ -39,7 +43,7 @@ class ReportExportService {
           return <pw.Widget>[
             // ── Title ──────────────────────────────────────────────────────
             pw.Center(
-                child: pw.Text(
+              child: pw.Text(
                 labels.report,
                 style: pw.TextStyle(
                   fontSize: 22,
@@ -79,26 +83,24 @@ class ReportExportService {
             _sectionHeader(labels.detailedMeasurements),
             pw.SizedBox(height: 8),
 
-            ...grouped.entries.expand(
-              (MapEntry<String, List<ReportMeasurementRecord>> entry) {
-                if (entry.value.isEmpty) {
-                  return <pw.Widget>[];
-                }
-                final List<ReportMeasurementRecord> sorted =
-                    List<ReportMeasurementRecord>.from(entry.value)
-                      ..sort(
-                        (ReportMeasurementRecord a,
-                                ReportMeasurementRecord b) =>
-                            a.pointNumber.compareTo(b.pointNumber),
-                      );
-                return <pw.Widget>[
-                  _partHeader(entry.key),
-                  pw.SizedBox(height: 4),
-                  _measurementTable(sorted, labels, language),
-                  pw.SizedBox(height: 16),
-                ];
-              },
-            ),
+            ...grouped.entries.expand((
+              MapEntry<String, List<ReportMeasurementRecord>> entry,
+            ) {
+              if (entry.value.isEmpty) {
+                return <pw.Widget>[];
+              }
+              final List<ReportMeasurementRecord> sorted =
+                  List<ReportMeasurementRecord>.from(entry.value)..sort(
+                    (ReportMeasurementRecord a, ReportMeasurementRecord b) =>
+                        a.pointNumber.compareTo(b.pointNumber),
+                  );
+              return <pw.Widget>[
+                _partHeader(entry.key),
+                pw.SizedBox(height: 4),
+                _measurementTable(sorted, labels, language),
+                pw.SizedBox(height: 16),
+              ];
+            }),
 
             // ── Legend ─────────────────────────────────────────────────────
             pw.SizedBox(height: 4),
@@ -127,10 +129,7 @@ class ReportExportService {
             pw.SizedBox(height: 6),
             _labelValue(labels.reportCreated, _formatDate(report.createdAt)),
             _labelValue(labels.expert, report.expert),
-            _labelValue(
-              labels.deviceName,
-              report.metadata.deviceName ?? '--',
-            ),
+            _labelValue(labels.deviceName, report.metadata.deviceName ?? '--'),
             _labelValue(
               labels.serialNumber,
               report.metadata.deviceSerial ?? '--',
@@ -175,8 +174,9 @@ class ReportExportService {
 
     buf.writeln('${labels.detailedMeasurements}:');
 
-    final Map<String, List<ReportMeasurementRecord>> grouped =
-        _groupByPart(report.measurements);
+    final Map<String, List<ReportMeasurementRecord>> grouped = _groupByPart(
+      report.measurements,
+    );
 
     for (final MapEntry<String, List<ReportMeasurementRecord>> entry
         in grouped.entries) {
@@ -189,11 +189,10 @@ class ReportExportService {
       );
 
       final List<ReportMeasurementRecord> sorted =
-          List<ReportMeasurementRecord>.from(entry.value)
-            ..sort(
-              (ReportMeasurementRecord a, ReportMeasurementRecord b) =>
-                  a.pointNumber.compareTo(b.pointNumber),
-            );
+          List<ReportMeasurementRecord>.from(entry.value)..sort(
+            (ReportMeasurementRecord a, ReportMeasurementRecord b) =>
+                a.pointNumber.compareTo(b.pointNumber),
+          );
 
       for (final ReportMeasurementRecord rec in sorted) {
         final String metalStr = _metalTypeLabel(rec.flags, language);
@@ -251,10 +250,7 @@ class ReportExportService {
             child: pw.Text(
               '$label:',
               style: bold
-                  ? pw.TextStyle(
-                      fontWeight: pw.FontWeight.bold,
-                      fontSize: 11,
-                    )
+                  ? pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11)
                   : const pw.TextStyle(fontSize: 11),
             ),
           ),
@@ -262,10 +258,7 @@ class ReportExportService {
             child: pw.Text(
               value,
               style: bold
-                  ? pw.TextStyle(
-                      fontWeight: pw.FontWeight.bold,
-                      fontSize: 11,
-                    )
+                  ? pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11)
                   : const pw.TextStyle(fontSize: 11),
             ),
           ),
@@ -423,11 +416,9 @@ class ReportExportService {
     final bool isPutty = (flags & 0x04) == 0x04;
 
     if (isPutty) {
-      final String prefix = isFe
-          ? 'FE + '
-          : (isNfe ? 'NFE + ' : '');
+      final String prefix = isFe ? 'FE + ' : (isNfe ? 'NFE + ' : '');
       return language == AppLanguage.russian
-          ? '${prefix}\u0428\u043f\u0430\u0442\u043b\u0435\u0432\u043a\u0430'
+          ? '$prefix\u0428\u043f\u0430\u0442\u043b\u0435\u0432\u043a\u0430'
           : '${prefix}Putty';
     }
 
@@ -501,10 +492,8 @@ class _PdfLabels {
   String get notes => _isEnglish ? 'Notes' : 'Примечания';
   String get reportCreated => _isEnglish ? 'Report created' : 'Отчет создан';
   String get expert => _isEnglish ? 'Expert' : 'Эксперт';
-  String get deviceName =>
-      _isEnglish ? 'Device name' : 'Название устройства';
-  String get serialNumber =>
-      _isEnglish ? 'Serial number' : 'Серийный номер';
+  String get deviceName => _isEnglish ? 'Device name' : 'Название устройства';
+  String get serialNumber => _isEnglish ? 'Serial number' : 'Серийный номер';
   String get fe => _isEnglish ? 'FE (ferrous metal)' : 'FE (черный металл)';
   String get nfe =>
       _isEnglish ? 'NFE (non-ferrous metal)' : 'NFE (цветной металл)';
@@ -522,36 +511,66 @@ class _PdfText {
   bool get _isEnglish => language == AppLanguage.english;
 
   String get report => _isEnglish ? 'REPORT' : '\u041e\u0422\u0427\u0415\u0422';
-  String get company => _isEnglish ? 'Company' : '\u041a\u043e\u043c\u043f\u0430\u043d\u0438\u044f';
-  String get carData => _isEnglish ? 'Car data' : '\u0414\u0430\u043d\u043d\u044b\u0435 \u043e\u0431 \u0430\u0432\u0442\u043e\u043c\u043e\u0431\u0438\u043b\u0435';
-  String get ownerInfo =>
-      _isEnglish ? 'Owner information' : '\u0418\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u044f \u043e \u0432\u043b\u0430\u0434\u0435\u043b\u044c\u0446\u0435';
-  String get detailedMeasurements =>
-      _isEnglish ? 'Detailed measurements' : '\u041f\u043e\u0434\u0440\u043e\u0431\u043d\u044b\u0435 \u0438\u0437\u043c\u0435\u0440\u0435\u043d\u0438\u044f';
+  String get company => _isEnglish
+      ? 'Company'
+      : '\u041a\u043e\u043c\u043f\u0430\u043d\u0438\u044f';
+  String get carData => _isEnglish
+      ? 'Car data'
+      : '\u0414\u0430\u043d\u043d\u044b\u0435 \u043e\u0431 \u0430\u0432\u0442\u043e\u043c\u043e\u0431\u0438\u043b\u0435';
+  String get ownerInfo => _isEnglish
+      ? 'Owner information'
+      : '\u0418\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u044f \u043e \u0432\u043b\u0430\u0434\u0435\u043b\u044c\u0446\u0435';
+  String get detailedMeasurements => _isEnglish
+      ? 'Detailed measurements'
+      : '\u041f\u043e\u0434\u0440\u043e\u0431\u043d\u044b\u0435 \u0438\u0437\u043c\u0435\u0440\u0435\u043d\u0438\u044f';
   String get brand => _isEnglish ? 'Brand' : '\u041c\u0430\u0440\u043a\u0430';
-  String get model => _isEnglish ? 'Model' : '\u041c\u043e\u0434\u0435\u043b\u044c';
-  String get bodyType => _isEnglish ? 'Body type' : '\u0422\u0438\u043f \u043a\u0443\u0437\u043e\u0432\u0430';
+  String get model =>
+      _isEnglish ? 'Model' : '\u041c\u043e\u0434\u0435\u043b\u044c';
+  String get bodyType => _isEnglish
+      ? 'Body type'
+      : '\u0422\u0438\u043f \u043a\u0443\u0437\u043e\u0432\u0430';
   String get color => _isEnglish ? 'Color' : '\u0426\u0432\u0435\u0442';
   String get year => _isEnglish ? 'Year' : '\u0413\u043e\u0434';
-  String get mileage => _isEnglish ? 'Mileage' : '\u041f\u0440\u043e\u0431\u0435\u0433';
-  String get plate => _isEnglish ? 'Plate' : '\u0413\u043e\u0441. \u043d\u043e\u043c\u0435\u0440';
-  String get phone => _isEnglish ? 'Phone' : '\u0422\u0435\u043b\u0435\u0444\u043e\u043d';
+  String get mileage =>
+      _isEnglish ? 'Mileage' : '\u041f\u0440\u043e\u0431\u0435\u0433';
+  String get plate => _isEnglish
+      ? 'Plate'
+      : '\u0413\u043e\u0441. \u043d\u043e\u043c\u0435\u0440';
+  String get phone =>
+      _isEnglish ? 'Phone' : '\u0422\u0435\u043b\u0435\u0444\u043e\u043d';
   String get ownerName => _isEnglish ? 'Name' : '\u0418\u043c\u044f';
-  String get thickness => _isEnglish ? 'Thickness' : '\u0422\u043e\u043b\u0449\u0438\u043d\u0430';
+  String get thickness =>
+      _isEnglish ? 'Thickness' : '\u0422\u043e\u043b\u0449\u0438\u043d\u0430';
   String get unitMkm => _isEnglish ? 'MKM' : '\u041c\u041a\u041c';
-  String get metalType => _isEnglish ? 'Metal type' : '\u0422\u0438\u043f \u043c\u0435\u0442\u0430\u043b\u043b\u0430';
-  String get notes => _isEnglish ? 'Notes' : '\u041f\u0440\u0438\u043c\u0435\u0447\u0430\u043d\u0438\u044f';
-  String get reportCreated => _isEnglish ? 'Report created' : '\u041e\u0442\u0447\u0435\u0442 \u0441\u043e\u0437\u0434\u0430\u043d';
-  String get expert => _isEnglish ? 'Expert' : '\u042d\u043a\u0441\u043f\u0435\u0440\u0442';
-  String get deviceName =>
-      _isEnglish ? 'Device name' : '\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430';
-  String get serialNumber =>
-      _isEnglish ? 'Serial number' : '\u0421\u0435\u0440\u0438\u0439\u043d\u044b\u0439 \u043d\u043e\u043c\u0435\u0440';
-  String get fe => _isEnglish ? 'FE (ferrous metal)' : 'FE (\u0447\u0435\u0440\u043d\u044b\u0439 \u043c\u0435\u0442\u0430\u043b\u043b)';
-  String get nfe =>
-      _isEnglish ? 'NFE (non-ferrous metal)' : 'NFE (\u0446\u0432\u0435\u0442\u043d\u043e\u0439 \u043c\u0435\u0442\u0430\u043b\u043b)';
-  String get zn => _isEnglish ? 'ZN (galvanized)' : 'ZN (\u043e\u0446\u0438\u043d\u043a\u043e\u0432\u0430\u043d\u043d\u044b\u0439)';
-  String get putty =>
-      _isEnglish ? 'Putty / filler detected' : '\u041e\u0431\u043d\u0430\u0440\u0443\u0436\u0435\u043d\u0430 \u0448\u043f\u0430\u0442\u043b\u0435\u0432\u043a\u0430';
-  String get pageNum => _isEnglish ? 'Page' : '\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430';
+  String get metalType => _isEnglish
+      ? 'Metal type'
+      : '\u0422\u0438\u043f \u043c\u0435\u0442\u0430\u043b\u043b\u0430';
+  String get notes => _isEnglish
+      ? 'Notes'
+      : '\u041f\u0440\u0438\u043c\u0435\u0447\u0430\u043d\u0438\u044f';
+  String get reportCreated => _isEnglish
+      ? 'Report created'
+      : '\u041e\u0442\u0447\u0435\u0442 \u0441\u043e\u0437\u0434\u0430\u043d';
+  String get expert =>
+      _isEnglish ? 'Expert' : '\u042d\u043a\u0441\u043f\u0435\u0440\u0442';
+  String get deviceName => _isEnglish
+      ? 'Device name'
+      : '\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430';
+  String get serialNumber => _isEnglish
+      ? 'Serial number'
+      : '\u0421\u0435\u0440\u0438\u0439\u043d\u044b\u0439 \u043d\u043e\u043c\u0435\u0440';
+  String get fe => _isEnglish
+      ? 'FE (ferrous metal)'
+      : 'FE (\u0447\u0435\u0440\u043d\u044b\u0439 \u043c\u0435\u0442\u0430\u043b\u043b)';
+  String get nfe => _isEnglish
+      ? 'NFE (non-ferrous metal)'
+      : 'NFE (\u0446\u0432\u0435\u0442\u043d\u043e\u0439 \u043c\u0435\u0442\u0430\u043b\u043b)';
+  String get zn => _isEnglish
+      ? 'ZN (galvanized)'
+      : 'ZN (\u043e\u0446\u0438\u043d\u043a\u043e\u0432\u0430\u043d\u043d\u044b\u0439)';
+  String get putty => _isEnglish
+      ? 'Putty / filler detected'
+      : '\u041e\u0431\u043d\u0430\u0440\u0443\u0436\u0435\u043d\u0430 \u0448\u043f\u0430\u0442\u043b\u0435\u0432\u043a\u0430';
+  String get pageNum =>
+      _isEnglish ? 'Page' : '\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430';
 }
