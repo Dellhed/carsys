@@ -9,6 +9,7 @@ import '../app_settings.dart';
 import '../data/report_body_templates.dart';
 import '../data/report_catalog.dart';
 import '../models/app_models.dart';
+import '../services/report_archive_storage_service.dart';
 import '../services/thickness_gauge_service.dart';
 import 'archive_screen.dart';
 import 'home_screen.dart';
@@ -87,6 +88,7 @@ class _AppShellState extends State<AppShell> {
       expert: _experts.first.name,
     );
     _gaugeService.addListener(_handleGaugeChanged);
+    unawaited(_loadArchivedReports());
     unawaited(_loadReportCatalog());
     unawaited(_loadReportBodyTemplates());
     unawaited(_gaugeService.initialize());
@@ -174,6 +176,22 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  Future<void> _loadArchivedReports() async {
+    final List<ArchivedReport> stored = await ReportArchiveStorageService.loadReports();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _reports
+        ..clear()
+        ..addAll(stored);
+    });
+  }
+
+  Future<void> _persistReports() async {
+    await ReportArchiveStorageService.saveReports(_reports);
+  }
+
   String _unitLabel(AppStrings strings) {
     return _unit == AppUnit.millimeters ? strings.unitMm : strings.unitMkm;
   }
@@ -236,6 +254,7 @@ class _AppShellState extends State<AppShell> {
 
     final AppStrings strings = AppStrings.of(widget.language);
     final HomeScreenState previousState = _homeState;
+    bool hasNewMeasurement = false;
     final HomeScreenState nextState = switch (_gaugeService.connectionState) {
       ThicknessGaugeConnectionState.connected => HomeScreenState.connected,
       ThicknessGaugeConnectionState.connecting ||
@@ -259,6 +278,7 @@ class _AppShellState extends State<AppShell> {
 
       if (_gaugeService.lastMeasurementMicrons != null &&
           _gaugeService.measurementSequence != _lastHandledMeasurementSequence) {
+        hasNewMeasurement = true;
         _lastHandledMeasurementSequence = _gaugeService.measurementSequence;
         _measurements.insert(
           0,
@@ -271,6 +291,13 @@ class _AppShellState extends State<AppShell> {
         );
       }
     });
+
+    if (hasNewMeasurement &&
+        _activeSession != null &&
+        _activeSession!.selectedPartId != null &&
+        _activeSession!.selectedPointId != null) {
+      _captureSessionMeasurement();
+    }
 
     if (_soundNotifications) {
       if (_lastNotifiedHomeState != HomeScreenState.connected &&
@@ -482,9 +509,12 @@ class _AppShellState extends State<AppShell> {
       return;
     }
 
-    final int reportId = _reports.length + 1;
+    final int reportId = _nextReportId();
     final String title =
         '${AppStrings.of(widget.language).reportTitle} ${_draft.brand} ${_draft.model}';
+    final ReportPartTemplate firstPart = template.parts.first;
+    final String? firstPointId =
+        firstPart.points.isEmpty ? null : firstPart.points.first.id;
     setState(() {
       _activeSession = ActiveReportSession(
         id: reportId,
@@ -497,8 +527,8 @@ class _AppShellState extends State<AppShell> {
         ),
         createdAt: DateTime.now(),
         measurements: const <ReportMeasurementRecord>[],
-        selectedPartId: null,
-        selectedPointId: null,
+        selectedPartId: firstPart.id,
+        selectedPointId: firstPointId,
       );
       _currentIndex = 1;
     });
@@ -590,13 +620,62 @@ class _AppShellState extends State<AppShell> {
               !updated.any((ReportMeasurementRecord record) => record.pointId == item.id),
         )
         .toList(growable: false);
+    String nextPartId = part.id;
+    String nextPointId = point.id;
+    if (remaining.isNotEmpty) {
+      nextPointId = remaining.first.id;
+    } else {
+      final _SessionSelection? nextSelection = _findNextSessionSelection(
+        session: session,
+        updatedMeasurements: updated,
+        currentPartId: part.id,
+      );
+      if (nextSelection != null) {
+        nextPartId = nextSelection.partId;
+        nextPointId = nextSelection.pointId;
+      }
+    }
     setState(() {
       _activeSession = session.copyWith(
         measurements: updated,
-        selectedPointId: remaining.isEmpty ? point.id : remaining.first.id,
+        selectedPartId: nextPartId,
+        selectedPointId: nextPointId,
       );
     });
     _appendDebugLog('point_saved ${part.id}/${point.id} value=${record.valueMicrons}');
+  }
+
+  _SessionSelection? _findNextSessionSelection({
+    required ActiveReportSession session,
+    required List<ReportMeasurementRecord> updatedMeasurements,
+    required String currentPartId,
+  }) {
+    final List<ReportPartTemplate> parts = session.template.parts;
+    final int currentPartIndex = parts.indexWhere(
+      (ReportPartTemplate item) => item.id == currentPartId,
+    );
+    if (currentPartIndex < 0) {
+      return null;
+    }
+    for (int index = currentPartIndex + 1; index < parts.length; index++) {
+      final ReportPartTemplate candidate = parts[index];
+      final ReportPointTemplate? nextPoint =
+          candidate.points.cast<ReportPointTemplate?>().firstWhere(
+            (ReportPointTemplate? item) =>
+                item != null &&
+                !updatedMeasurements.any(
+                  (ReportMeasurementRecord record) => record.pointId == item.id,
+                ),
+            orElse: () => null,
+          );
+      if (nextPoint != null) {
+        return _SessionSelection(
+          partId: candidate.id,
+          pointId: nextPoint.id,
+        );
+      }
+    }
+    return null;
   }
 
   void _finishSession() {
@@ -625,6 +704,7 @@ class _AppShellState extends State<AppShell> {
       _activeSession = null;
       _currentIndex = 2;
     });
+    unawaited(_persistReports());
     _appendDebugLog('report_finished id=${report.id}');
   }
 
@@ -728,6 +808,7 @@ class _AppShellState extends State<AppShell> {
       _reports.removeWhere((ArchivedReport r) => r.id == reportId);
       _selectedArchivedReport = null;
     });
+    unawaited(_persistReports());
   }
 
   void _updateReport(ArchivedReport updated) {
@@ -739,6 +820,7 @@ class _AppShellState extends State<AppShell> {
         _selectedArchivedReport = updated;
       }
     });
+    unawaited(_persistReports());
   }
 
   void _openArchivedReport(ArchivedReport report) {
@@ -834,6 +916,69 @@ class _AppShellState extends State<AppShell> {
     return '#$rgb';
   }
 
+  int _nextReportId() {
+    if (_reports.isEmpty) {
+      return 1;
+    }
+    final int maxId = _reports
+        .map((ArchivedReport report) => report.id)
+        .reduce((int a, int b) => a > b ? a : b);
+    return maxId + 1;
+  }
+
+  ReportMeasurementRecord? _selectedSessionRecord(ActiveReportSession session) {
+    final String? pointId = session.selectedPointId;
+    if (pointId == null) {
+      return null;
+    }
+    return session.measurements.cast<ReportMeasurementRecord?>().firstWhere(
+      (ReportMeasurementRecord? item) => item?.pointId == pointId,
+      orElse: () => null,
+    );
+  }
+
+  String _selectedPointLabel(ActiveReportSession session) {
+    final String? pointId = session.selectedPointId;
+    if (pointId == null) {
+      return '#';
+    }
+    for (final ReportPartTemplate part in session.template.parts) {
+      final ReportPointTemplate? point = part.points.cast<ReportPointTemplate?>().firstWhere(
+        (ReportPointTemplate? item) => item?.id == pointId,
+        orElse: () => null,
+      );
+      if (point != null) {
+        return '#${point.number}';
+      }
+    }
+    return '#';
+  }
+
+  String _formatSessionValue(
+    AppStrings strings,
+    ReportMeasurementRecord? selectedRecord,
+    MeasurementData? liveMeasurement,
+  ) {
+    if (selectedRecord != null) {
+      if (_displayInMillimeters) {
+        return '${selectedRecord.valueMm.toStringAsFixed(3)} ${strings.unitMm}';
+      }
+      return '${selectedRecord.valueMicrons} ${strings.unitMkm}';
+    }
+    if (liveMeasurement == null) {
+      return '--';
+    }
+    return '${liveMeasurement.formatValue(_displayInMillimeters)} ${_unitLabel(strings)}';
+  }
+
+  String _formatSessionTime(ReportMeasurementRecord? selectedRecord) {
+    final DateTime? time = selectedRecord?.measuredAt;
+    if (time == null) {
+      return '--:--';
+    }
+    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+  }
+
   @override
   void dispose() {
     _gaugeService.removeListener(_handleGaugeChanged);
@@ -848,6 +993,9 @@ class _AppShellState extends State<AppShell> {
     final AppStrings strings = AppStrings.of(widget.language);
     final MeasurementData? liveMeasurement =
         _measurements.isEmpty ? null : _measurements.first;
+    final ReportMeasurementRecord? selectedRecord = _activeSession == null
+        ? null
+        : _selectedSessionRecord(_activeSession!);
 
     final Widget reportTab = _activeSession == null
         ? ReportScreen(
@@ -870,12 +1018,13 @@ class _AppShellState extends State<AppShell> {
             language: widget.language,
             session: _activeSession!,
             isConnected: _homeState == HomeScreenState.connected,
-            hasLiveMeasurement: liveMeasurement != null,
-            liveValueLabel: liveMeasurement == null
-                ? '--'
-                : '${liveMeasurement.formatValue(_displayInMillimeters)} ${_unitLabel(strings)}',
-            liveStatusMessage:
-                liveMeasurement?.statusMessage ?? strings.homeNoMeasurements,
+            hasLiveMeasurement: selectedRecord != null || liveMeasurement != null,
+            pointLabel: _selectedPointLabel(_activeSession!),
+            displayTimeLabel: _formatSessionTime(selectedRecord),
+            liveValueLabel: _formatSessionValue(strings, selectedRecord, liveMeasurement),
+            liveStatusMessage: selectedRecord?.statusMessage ??
+                liveMeasurement?.statusMessage ??
+                strings.homeNoMeasurements,
             onPartSelected: _selectSessionPart,
             onPointSelected: _selectSessionPoint,
             onCapturePressed: () => unawaited(_captureWithNoteDialog()),
@@ -1189,4 +1338,14 @@ class _MaterialNavIcon extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SessionSelection {
+  const _SessionSelection({
+    required this.partId,
+    required this.pointId,
+  });
+
+  final String partId;
+  final String pointId;
 }

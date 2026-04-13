@@ -13,6 +13,8 @@ class ReportMeasurementScreen extends StatelessWidget {
     required this.session,
     required this.isConnected,
     required this.hasLiveMeasurement,
+    required this.pointLabel,
+    required this.displayTimeLabel,
     required this.liveValueLabel,
     required this.liveStatusMessage,
     required this.onPartSelected,
@@ -26,6 +28,8 @@ class ReportMeasurementScreen extends StatelessWidget {
   final ActiveReportSession session;
   final bool isConnected;
   final bool hasLiveMeasurement;
+  final String pointLabel;
+  final String displayTimeLabel;
   final String liveValueLabel;
   final String liveStatusMessage;
   final ValueChanged<String> onPartSelected;
@@ -62,6 +66,8 @@ class ReportMeasurementScreen extends StatelessWidget {
                   _MeasurementPanel(
                     isRussian: _isRussian,
                     hasLiveMeasurement: hasLiveMeasurement,
+                    pointLabel: pointLabel,
+                    displayTimeLabel: displayTimeLabel,
                     liveValueLabel: liveValueLabel,
                     liveStatusMessage: liveStatusMessage,
                     isConnected: isConnected,
@@ -160,6 +166,8 @@ class _MeasurementPanel extends StatelessWidget {
   const _MeasurementPanel({
     required this.isRussian,
     required this.hasLiveMeasurement,
+    required this.pointLabel,
+    required this.displayTimeLabel,
     required this.liveValueLabel,
     required this.liveStatusMessage,
     required this.isConnected,
@@ -167,15 +175,14 @@ class _MeasurementPanel extends StatelessWidget {
 
   final bool isRussian;
   final bool hasLiveMeasurement;
+  final String pointLabel;
+  final String displayTimeLabel;
   final String liveValueLabel;
   final String liveStatusMessage;
   final bool isConnected;
 
   @override
   Widget build(BuildContext context) {
-    final DateTime now = DateTime.now();
-    final String time =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     final _ValueParts liveParts = _splitValue(liveValueLabel);
 
     return Container(
@@ -189,15 +196,19 @@ class _MeasurementPanel extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Text(
-                '#',
-                style: TextStyle(color: Color(0xFFD8D0DD), fontSize: 22),
+              Text(
+                pointLabel,
+                style: const TextStyle(
+                  color: Color(0xFFD8D0DD),
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const Spacer(),
               const Icon(Icons.access_time, color: Color(0xFFE7E0EF), size: 20),
               const SizedBox(width: 6),
               Text(
-                hasLiveMeasurement ? time : '--:--',
+                hasLiveMeasurement ? displayTimeLabel : '--:--',
                 style: const TextStyle(
                   color: Color(0xFFD8D0DD),
                   fontSize: 18,
