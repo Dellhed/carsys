@@ -210,12 +210,16 @@ class _AppShellState extends State<AppShell> {
     final bool isZinc = (flags & 0x08) == 0x08;
     final bool isFe = (flags & 0x02) == 0x02;
     final bool isNfe = (flags & 0x01) == 0x01;
+    final RangeItemData? range = _matchingRangeItem(microns);
+    final Color statusBackgroundColor = range?.color ?? _legacyStatusColor(microns);
+    final String statusMessage = range?.message.isNotEmpty == true
+        ? range!.message
+        : _legacyStatusMessage(strings, microns);
     return MeasurementData(
       microns: microns,
       metalType: isPutty
           ? strings.homeMagneticFiller
           : (isZinc ? strings.homeMetalBlackZinc : strings.homeMetalBlack),
-      warning: strings.homeWarning,
       timestamp:
           '${timestamp.hour.toString().padLeft(2, '0')}:${timestamp.minute.toString().padLeft(2, '0')}:${timestamp.second.toString().padLeft(2, '0')}',
       date:
@@ -224,9 +228,49 @@ class _AppShellState extends State<AppShell> {
       itemSubtitle: isPutty
           ? strings.homeMagneticFiller
           : (isZinc ? strings.homeMetalBlackZinc : strings.homeMetalBlack),
-      inRangeMessage: strings.homeInRange,
-      criticalMessage: strings.homeCritical,
+      statusMessage: statusMessage,
+      statusBackgroundColor: statusBackgroundColor,
+      statusForegroundColor: _foregroundForStatusColor(statusBackgroundColor),
     );
+  }
+
+  RangeItemData? _matchingRangeItem(int microns) {
+    final List<RangeItemData> enabledItems = _rangeItems
+        .where((RangeItemData item) => item.enabled)
+        .toList(growable: false)
+      ..sort((RangeItemData a, RangeItemData b) => a.start.compareTo(b.start));
+    for (final RangeItemData item in enabledItems) {
+      if (microns >= item.start && microns <= item.end) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  String _legacyStatusMessage(AppStrings strings, int microns) {
+    if (microns <= 180) {
+      return strings.homeInRange;
+    }
+    if (microns <= 500) {
+      return strings.homeWarning;
+    }
+    return strings.homeCritical;
+  }
+
+  Color _legacyStatusColor(int microns) {
+    if (microns <= 180) {
+      return const Color(0xFF1EDC2D);
+    }
+    if (microns <= 500) {
+      return const Color(0xFFFFD200);
+    }
+    return const Color(0xFFFF0000);
+  }
+
+  Color _foregroundForStatusColor(Color backgroundColor) {
+    return backgroundColor.computeLuminance() < 0.5
+        ? Colors.white
+        : const Color(0xFF111111);
   }
 
   MeasurementData _placeholderMeasurement(AppStrings strings) {

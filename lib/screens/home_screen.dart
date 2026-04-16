@@ -172,24 +172,24 @@ class MeasurementData {
   const MeasurementData({
     required this.microns,
     required this.metalType,
-    required this.warning,
     required this.timestamp,
     required this.date,
     required this.itemTitle,
     required this.itemSubtitle,
-    required this.inRangeMessage,
-    required this.criticalMessage,
+    required this.statusMessage,
+    required this.statusBackgroundColor,
+    required this.statusForegroundColor,
   });
 
   final int microns;
   final String metalType;
-  final String warning;
   final String timestamp;
   final String date;
   final String itemTitle;
   final String itemSubtitle;
-  final String inRangeMessage;
-  final String criticalMessage;
+  final String statusMessage;
+  final Color statusBackgroundColor;
+  final Color statusForegroundColor;
 
   double get micronsValue => microns.toDouble();
 
@@ -199,45 +199,6 @@ class MeasurementData {
     }
     return microns.toString();
   }
-
-  _MeasurementZone get _zone {
-    if (micronsValue <= 180) {
-      return _MeasurementZone.green;
-    }
-    if (micronsValue <= 500) {
-      return _MeasurementZone.yellow;
-    }
-    return _MeasurementZone.red;
-  }
-
-  String get statusMessage {
-    return switch (_zone) {
-      _MeasurementZone.green => inRangeMessage,
-      _MeasurementZone.yellow => warning,
-      _MeasurementZone.red => criticalMessage,
-    };
-  }
-
-  Color get statusBackgroundColor {
-    return switch (_zone) {
-      _MeasurementZone.green => const Color(0xFF1EDC2D),
-      _MeasurementZone.yellow => const Color(0xFFFFD200),
-      _MeasurementZone.red => const Color(0xFFFF0000),
-    };
-  }
-
-  Color get statusForegroundColor {
-    return switch (_zone) {
-      _MeasurementZone.red => Colors.white,
-      _MeasurementZone.green || _MeasurementZone.yellow => const Color(0xFF111111),
-    };
-  }
-}
-
-enum _MeasurementZone {
-  green,
-  yellow,
-  red,
 }
 
 class _TopStatusRow extends StatelessWidget {
