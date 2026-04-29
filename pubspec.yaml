@@ -11,11 +11,10 @@ dependencies:
     sdk: flutter
   audioplayers: ^6.1.0
   flutter_svg: ^2.0.10+1
-  pdf: ^3.11.1
   path_provider: ^2.1.5
-  printing: ^5.13.2
   shared_preferences: ^2.5.3
   share_plus: ^10.0.3
+  pdf: ^3.12.0
 
 dev_dependencies:
   flutter_test:
@@ -42,9 +41,12 @@ flutter_native_splash:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: CarsysPdf
+      fonts:
+        - asset: assets/fonts/arial.ttf
   assets:
     - assets/data/
-    - assets/fonts/
     - assets/html/
     - assets/icons/
     - assets/pngs/

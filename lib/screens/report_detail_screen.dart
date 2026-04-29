@@ -94,7 +94,9 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _enterEditMode() => setState(() => _editMode = true);
@@ -124,23 +126,6 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
     setState(() => _editMode = false);
   }
 
-  Future<void> _exportPdf() async {
-    setState(() => _exporting = true);
-    try {
-      await ReportExportService.exportPdf(widget.report, widget.language);
-      _showMessage(
-        _isEnglish ? 'PDF export dialog opened' : 'Диалог экспорта PDF открыт',
-      );
-    } catch (error, stackTrace) {
-      debugPrint('PDF export error: $error\n$stackTrace');
-      _showMessage(
-        _isEnglish ? 'Failed to export PDF: $error' : 'Не удалось экспортировать PDF: $error',
-      );
-    } finally {
-      if (mounted) setState(() => _exporting = false);
-    }
-  }
-
   Future<void> _exportTxt() async {
     setState(() => _exporting = true);
     try {
@@ -150,7 +135,29 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
       );
     } catch (error) {
       _showMessage(
-        _isEnglish ? 'Failed to export TXT: $error' : 'Не удалось экспортировать TXT: $error',
+        _isEnglish
+            ? 'Failed to export TXT: $error'
+            : 'Не удалось экспортировать TXT: $error',
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<void> _exportPdf() async {
+    setState(() => _exporting = true);
+    try {
+      await ReportExportService.exportPdf(widget.report, widget.language);
+      _showMessage(
+        _isEnglish
+            ? 'PDF export dialog opened'
+            : '\u0414\u0438\u0430\u043b\u043e\u0433 \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0430 PDF \u043e\u0442\u043a\u0440\u044b\u0442',
+      );
+    } catch (error) {
+      _showMessage(
+        _isEnglish
+            ? 'Failed to export PDF: $error'
+            : '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c PDF: $error',
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -258,29 +265,29 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
               icon: const Icon(Icons.more_vert),
               onSelected: (_MenuAction action) {
                 switch (action) {
-                  case _MenuAction.pdf:
-                    unawaited(_exportPdf());
                   case _MenuAction.txt:
                     unawaited(_exportTxt());
+                  case _MenuAction.pdf:
+                    unawaited(_exportPdf());
                   case _MenuAction.delete:
                     _confirmDelete();
                 }
               },
               itemBuilder: (BuildContext ctx) => <PopupMenuEntry<_MenuAction>>[
                 PopupMenuItem<_MenuAction>(
-                  value: _MenuAction.pdf,
+                  value: _MenuAction.txt,
                   child: ListTile(
-                    leading: const Icon(Icons.picture_as_pdf_outlined),
-                    title: Text(_s.reportExportPdf),
+                    leading: const Icon(Icons.text_snippet_outlined),
+                    title: Text(_s.reportExportTxt),
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
                 PopupMenuItem<_MenuAction>(
-                  value: _MenuAction.txt,
+                  value: _MenuAction.pdf,
                   child: ListTile(
-                    leading: const Icon(Icons.text_snippet_outlined),
-                    title: Text(_s.reportExportTxt),
+                    leading: const Icon(Icons.picture_as_pdf_outlined),
+                    title: Text(_s.reportExportPdf),
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                   ),
@@ -320,8 +327,9 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
           .add(item);
     }
 
-    final Color borderColor =
-        isDark ? const Color(0xFF2D3640) : const Color(0xFFE1E6EF);
+    final Color borderColor = isDark
+        ? const Color(0xFF2D3640)
+        : const Color(0xFFE1E6EF);
     final Color cardColor = isDark ? const Color(0xFF1B2027) : Colors.white;
 
     return Column(
@@ -373,20 +381,20 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
-        ...grouped.entries.map(
-          (MapEntry<String, List<ReportMeasurementRecord>> entry) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _MeasurementsByPartCard(
-                isDark: isDark,
-                borderColor: borderColor,
-                cardColor: cardColor,
-                partName: entry.key,
-                records: entry.value,
-              ),
-            );
-          },
-        ),
+        ...grouped.entries.map((
+          MapEntry<String, List<ReportMeasurementRecord>> entry,
+        ) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _MeasurementsByPartCard(
+              isDark: isDark,
+              borderColor: borderColor,
+              cardColor: cardColor,
+              partName: entry.key,
+              records: entry.value,
+            ),
+          );
+        }),
       ],
     );
   }
@@ -400,20 +408,14 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
         _EditSection(
           isDark: isDark,
           children: <Widget>[
-            _EditField(
-              label: _s.reportNameField,
-              controller: _titleCtrl,
-            ),
+            _EditField(label: _s.reportNameField, controller: _titleCtrl),
           ],
         ),
         const SizedBox(height: 12),
         _EditSection(
           isDark: isDark,
           children: <Widget>[
-            _EditField(
-              label: _s.reportColorField,
-              controller: _colorCtrl,
-            ),
+            _EditField(label: _s.reportColorField, controller: _colorCtrl),
             _EditField(
               label: _s.reportMileageField,
               controller: _mileageCtrl,
@@ -495,7 +497,7 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
 
 // ─── Menu action enum ─────────────────────────────────────────────────────────
 
-enum _MenuAction { pdf, txt, delete }
+enum _MenuAction { txt, pdf, delete }
 
 // ─── Shared UI components ─────────────────────────────────────────────────────
 
@@ -512,11 +514,13 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color borderColor =
-        isDark ? const Color(0xFF2D3640) : const Color(0xFFE1E6EF);
+    final Color borderColor = isDark
+        ? const Color(0xFF2D3640)
+        : const Color(0xFFE1E6EF);
     final Color cardColor = isDark ? const Color(0xFF1B2027) : Colors.white;
-    final Color secondary =
-        isDark ? const Color(0xFF96A0AD) : const Color(0xFF6B7280);
+    final Color secondary = isDark
+        ? const Color(0xFF96A0AD)
+        : const Color(0xFF6B7280);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -538,10 +542,7 @@ class _InfoCard extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
                 line,
-                style: TextStyle(
-                  color: secondary,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: TextStyle(color: secondary, fontWeight: FontWeight.w600),
               ),
             ),
           ),
@@ -568,14 +569,14 @@ class _MeasurementsByPartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color secondary =
-        isDark ? const Color(0xFF96A0AD) : const Color(0xFF6B7280);
+    final Color secondary = isDark
+        ? const Color(0xFF96A0AD)
+        : const Color(0xFF6B7280);
     final List<ReportMeasurementRecord> sorted =
-        List<ReportMeasurementRecord>.from(records)
-          ..sort(
-            (ReportMeasurementRecord a, ReportMeasurementRecord b) =>
-                a.pointNumber.compareTo(b.pointNumber),
-          );
+        List<ReportMeasurementRecord>.from(records)..sort(
+          (ReportMeasurementRecord a, ReportMeasurementRecord b) =>
+              a.pointNumber.compareTo(b.pointNumber),
+        );
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -667,8 +668,9 @@ class _EditSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color borderColor =
-        isDark ? const Color(0xFF2D3640) : const Color(0xFFE1E6EF);
+    final Color borderColor = isDark
+        ? const Color(0xFF2D3640)
+        : const Color(0xFFE1E6EF);
     final Color cardColor = isDark ? const Color(0xFF1B2027) : Colors.white;
 
     return Container(
@@ -717,8 +719,10 @@ class _EditField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         border: const OutlineInputBorder(),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
         isDense: true,
       ),
     );

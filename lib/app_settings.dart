@@ -208,8 +208,10 @@ class AppStrings {
   String get reportNoteLabel => isEnglish ? 'Note' : 'Примечание';
   String get reportNoteHint =>
       isEnglish ? 'Optional note' : 'Примечание (необязательно)';
-  String get reportExportPdf => isEnglish ? 'Export PDF' : 'Экспорт PDF';
   String get reportExportTxt => isEnglish ? 'Export TXT' : 'Экспорт TXT';
+  String get reportExportPdf => isEnglish
+      ? 'Export PDF'
+      : '\u042d\u043a\u0441\u043f\u043e\u0440\u0442 PDF';
   String get reportDeleteAction =>
       isEnglish ? 'Delete report' : 'Удалить отчет';
   String get reportDeleteConfirm =>
@@ -227,39 +229,6 @@ class AppStrings {
   String get reportPhoneField => isEnglish ? 'Phone' : 'Телефон';
   String get reportOwnerField => isEnglish ? 'Owner' : 'Владелец';
   String get reportCommentField => isEnglish ? 'Comment' : 'Комментарий';
-
-  // PDF strings
-  String get pdfReport => isEnglish ? 'REPORT' : 'ОТЧЕТ';
-  String get pdfCompany => isEnglish ? 'Company' : 'Компания';
-  String get pdfCarData => isEnglish ? 'Car data' : 'Данные об автомобиле';
-  String get pdfOwnerInfo =>
-      isEnglish ? 'Owner information' : 'Информация о владельце';
-  String get pdfDetailedMeasurements =>
-      isEnglish ? 'Detailed measurements' : 'Подробные измерения';
-  String get pdfBrand => isEnglish ? 'Brand' : 'Марка';
-  String get pdfModel => isEnglish ? 'Model' : 'Модель';
-  String get pdfBodyType => isEnglish ? 'Body type' : 'Тип кузова';
-  String get pdfColor => isEnglish ? 'Color' : 'Цвет';
-  String get pdfYear => isEnglish ? 'Year' : 'Год';
-  String get pdfMileage => isEnglish ? 'Mileage' : 'Пробег';
-  String get pdfPlate => isEnglish ? 'Plate' : 'Гос. номер';
-  String get pdfPhone => isEnglish ? 'Phone' : 'Телефон';
-  String get pdfOwnerName => isEnglish ? 'Name' : 'Имя';
-  String get pdfThickness => isEnglish ? 'Thickness' : 'Толщина';
-  String get pdfUnitMkm => isEnglish ? 'MKM' : 'МКМ';
-  String get pdfMetalType => isEnglish ? 'Metal type' : 'Тип металла';
-  String get pdfNotes => isEnglish ? 'Notes' : 'Примечания';
-  String get pdfPageNum => isEnglish ? 'Page' : 'Страница';
-  String get pdfReportCreated => isEnglish ? 'Report created' : 'Отчет создан';
-  String get pdfExpert => isEnglish ? 'Expert' : 'Эксперт';
-  String get pdfDeviceName => isEnglish ? 'Device name' : 'Название устройства';
-  String get pdfSerialNumber => isEnglish ? 'Serial number' : 'Серийный номер';
-  String get pdfFe => isEnglish ? 'FE (ferrous metal)' : 'FE (чёрный металл)';
-  String get pdfNfe =>
-      isEnglish ? 'NFE (non-ferrous metal)' : 'NFE (цветной металл)';
-  String get pdfZn => isEnglish ? 'ZN (galvanized)' : 'ZN (оцинкованный)';
-  String get pdfPutty =>
-      isEnglish ? 'Putty / filler detected' : 'Обнаружена шпатлевка';
 }
 
 ThemeData buildAppTheme(AppThemeVariant variant) {

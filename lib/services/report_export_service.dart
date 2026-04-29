@@ -1,154 +1,19 @@
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../app_settings.dart';
 import '../models/app_models.dart';
 
-/// Generates and exports reports as PDF or TXT, matching the DPM555 format.
+/// Generates and exports reports.
 class ReportExportService {
-  // ─── Public API ──────────────────────────────────────────────────────────
-
-  static Future<void> exportPdf(
-    ArchivedReport report,
-    AppLanguage language,
-  ) async {
-    final AppStrings s = AppStrings.of(language);
-    final _PdfText labels = _PdfText(language);
-
-    // Fonts with Cyrillic support (bundled as assets, no internet required).
-    final pw.Font font = pw.Font.ttf(
-      await rootBundle.load('assets/fonts/NotoSans-Regular.ttf'),
-    );
-    final pw.Font fontBold = pw.Font.ttf(
-      await rootBundle.load('assets/fonts/NotoSans-Bold.ttf'),
-    );
-
-    final pw.Document doc = pw.Document(
-      theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-    );
-
-    final Map<String, List<ReportMeasurementRecord>> grouped = _groupByPart(
-      report.measurements,
-    );
-
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 40),
-        footer: (pw.Context ctx) => _buildFooter(ctx, s, font, fontBold),
-        build: (pw.Context ctx) {
-          return <pw.Widget>[
-            // ── Title ──────────────────────────────────────────────────────
-            pw.Center(
-              child: pw.Text(
-                labels.report,
-                style: _ts(font, fontBold, 22, fontWeight: pw.FontWeight.bold),
-              ),
-            ),
-            pw.SizedBox(height: 6),
-            pw.Divider(thickness: 1),
-            pw.SizedBox(height: 10),
-
-            // ── Company ────────────────────────────────────────────────────
-            _labelValue(labels.company, report.company, font, fontBold, bold: true),
-            pw.SizedBox(height: 12),
-
-            // ── Car data ───────────────────────────────────────────────────
-            _sectionHeader('${labels.carData}:', font, fontBold),
-            pw.SizedBox(height: 6),
-            _labelValue(labels.brand, report.brand, font, fontBold),
-            _labelValue(labels.model, report.model, font, fontBold),
-            _labelValue(labels.bodyType, report.carBody, font, fontBold),
-            _labelValue(labels.color, report.metadata.color ?? '--', font, fontBold),
-            _labelValue(labels.year, report.metadata.year ?? '--', font, fontBold),
-            _labelValue(labels.mileage, report.metadata.mileage ?? '--', font, fontBold),
-            _labelValue(labels.plate, report.metadata.plate ?? '--', font, fontBold),
-            _labelValue('VIN', report.metadata.vin ?? '--', font, fontBold),
-            pw.SizedBox(height: 12),
-
-            // ── Owner information ──────────────────────────────────────────
-            _sectionHeader('${labels.ownerInfo}:', font, fontBold),
-            pw.SizedBox(height: 6),
-            _labelValue(labels.phone, report.metadata.ownerPhone ?? '--', font, fontBold),
-            _labelValue(labels.ownerName, report.metadata.ownerName ?? '--', font, fontBold),
-            pw.SizedBox(height: 12),
-
-            // ── Detailed measurements ──────────────────────────────────────
-            _sectionHeader(labels.detailedMeasurements, font, fontBold),
-            pw.SizedBox(height: 8),
-
-            ...grouped.entries.expand((
-              MapEntry<String, List<ReportMeasurementRecord>> entry,
-            ) {
-              if (entry.value.isEmpty) {
-                return <pw.Widget>[];
-              }
-              final List<ReportMeasurementRecord> sorted =
-                  List<ReportMeasurementRecord>.from(entry.value)..sort(
-                    (ReportMeasurementRecord a, ReportMeasurementRecord b) =>
-                        a.pointNumber.compareTo(b.pointNumber),
-                  );
-              return <pw.Widget>[
-                _partHeader(entry.key, font, fontBold),
-                pw.SizedBox(height: 4),
-                _measurementTable(sorted, labels, language, font, fontBold),
-                pw.SizedBox(height: 16),
-              ];
-            }),
-
-            // ── Legend ─────────────────────────────────────────────────────
-            pw.SizedBox(height: 4),
-            _legendRow('FE', labels.fe, PdfColors.blue200, font, fontBold),
-            pw.SizedBox(height: 3),
-            _legendRow('NFE', labels.nfe, PdfColors.orange200, font, fontBold),
-            pw.SizedBox(height: 3),
-            _legendRow('ZN', labels.zn, PdfColors.green200, font, fontBold),
-            pw.SizedBox(height: 3),
-            _legendRow('P', labels.putty, PdfColors.red200, font, fontBold),
-            pw.SizedBox(height: 14),
-
-            // ── Comment ────────────────────────────────────────────────────
-            if ((report.metadata.comment ?? '').isNotEmpty) ...<pw.Widget>[
-              _sectionHeader('${s.reportCommentField}:', font, fontBold),
-              pw.SizedBox(height: 4),
-              pw.Text(
-                report.metadata.comment ?? '',
-                style: _ts(font, fontBold, 11),
-              ),
-              pw.SizedBox(height: 12),
-            ],
-
-            // ── Report meta ────────────────────────────────────────────────
-            pw.Divider(thickness: 0.5),
-            pw.SizedBox(height: 6),
-            _labelValue(labels.reportCreated, _formatDate(report.createdAt), font, fontBold),
-            _labelValue(labels.expert, report.expert, font, fontBold),
-            _labelValue(labels.deviceName, report.metadata.deviceName ?? '--', font, fontBold),
-            _labelValue(
-              labels.serialNumber,
-              report.metadata.deviceSerial ?? '--',
-              font,
-              fontBold,
-            ),
-          ];
-        },
-      ),
-    );
-
-    final Uint8List bytes = await doc.save();
-    final String filename = '${_safeFilename(report.title)}.pdf';
-    await Printing.sharePdf(bytes: bytes, filename: filename);
-  }
-
   static Future<void> exportTxt(
     ArchivedReport report,
     AppLanguage language,
   ) async {
     final AppStrings s = AppStrings.of(language);
-    final _PdfText labels = _PdfText(language);
+    final _ExportText labels = _ExportText(language);
     final StringBuffer buf = StringBuffer();
 
     buf.writeln(labels.report);
@@ -219,26 +84,84 @@ class ReportExportService {
     await Share.share(buf.toString(), subject: filename);
   }
 
-  // ─── Private helpers ──────────────────────────────────────────────────────
-
-  // Creates a TextStyle with fonts always explicitly set to avoid null-font
-  // crashes in the pdf library when theme inheritance fails to propagate.
-  static pw.TextStyle _ts(
-    pw.Font font,
-    pw.Font fontBold,
-    double fontSize, {
-    pw.FontWeight fontWeight = pw.FontWeight.normal,
-    PdfColor? color,
-  }) {
-    return pw.TextStyle(
-      fontNormal: font,
-      fontBold: fontBold,
-      fontItalic: font,
-      fontBoldItalic: fontBold,
-      fontSize: fontSize,
-      fontWeight: fontWeight,
-      color: color,
+  static Future<void> exportPdf(
+    ArchivedReport report,
+    AppLanguage language,
+  ) async {
+    final _ExportText labels = _ExportText(language);
+    final ByteData fontData = await rootBundle.load('assets/fonts/arial.ttf');
+    final pw.Font font = pw.Font.ttf(fontData);
+    final String overviewSvg = await rootBundle.loadString(
+      'assets/report_schemes/${_bodyFile(report.template.bodyId)}.svg',
     );
+
+    final Map<String, List<ReportMeasurementRecord>> grouped = _groupByPartId(
+      report.measurements,
+    );
+    final pw.Document doc = pw.Document();
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.fromLTRB(34, 24, 34, 30),
+        theme: pw.ThemeData.withFont(base: font, bold: font),
+        footer: (pw.Context context) => pw.Center(
+          child: pw.Text(
+            '${labels.page} ${context.pageNumber}',
+            style: const pw.TextStyle(fontSize: 9),
+          ),
+        ),
+        build: (pw.Context context) => <pw.Widget>[
+          _pdfHeader(report, labels, overviewSvg),
+          pw.SizedBox(height: 12),
+          pw.Text(
+            '${labels.detailedMeasurements}:',
+            style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
+          ),
+          pw.SizedBox(height: 8),
+          ...grouped.entries.expand((
+            MapEntry<String, List<ReportMeasurementRecord>> entry,
+          ) {
+            final ReportPartTemplate? part = _findPart(
+              report.template,
+              entry.key,
+            );
+            final String partLabel = part?.label ?? entry.value.first.partLabel;
+            return <pw.Widget>[
+              _pdfPartSection(
+                partLabel: partLabel,
+                part: part,
+                records: entry.value,
+                labels: labels,
+                overviewSvg: overviewSvg,
+              ),
+              pw.SizedBox(height: 16),
+            ];
+          }),
+          _pdfLegend(labels),
+          pw.SizedBox(height: 12),
+          pw.Text(
+            labels.notes,
+            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+          ),
+          pw.SizedBox(height: 6),
+          pw.Text(
+            (report.metadata.comment ?? '').trim().isEmpty
+                ? '--'
+                : report.metadata.comment!.trim(),
+            style: const pw.TextStyle(fontSize: 10),
+          ),
+          pw.SizedBox(height: 20),
+          _pdfSignature(report, labels),
+        ],
+      ),
+    );
+
+    final Uint8List bytes = await doc.save();
+    final String filename = '${_safeFilename(report.title)}.pdf';
+    await Share.shareXFiles(<XFile>[
+      XFile.fromData(bytes, name: filename, mimeType: 'application/pdf'),
+    ], subject: filename);
   }
 
   static Map<String, List<ReportMeasurementRecord>> _groupByPart(
@@ -254,95 +177,27 @@ class ReportExportService {
     return map;
   }
 
-  static pw.Widget _labelValue(
-    String label,
-    String value,
-    pw.Font font,
-    pw.Font fontBold, {
-    bool bold = false,
-  }) {
-    final pw.TextStyle style = bold
-        ? _ts(font, fontBold, 11, fontWeight: pw.FontWeight.bold)
-        : _ts(font, fontBold, 11);
-    return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 3),
-      child: pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: <pw.Widget>[
-          pw.SizedBox(
-            width: 130,
-            child: pw.Text('$label:', style: style),
-          ),
-          pw.Expanded(
-            child: pw.Text(value, style: style),
-          ),
-        ],
-      ),
-    );
-  }
-
-  static pw.Widget _sectionHeader(String text, pw.Font font, pw.Font fontBold) {
-    return pw.Text(
-      text,
-      style: _ts(font, fontBold, 13, fontWeight: pw.FontWeight.bold),
-    );
-  }
-
-  static pw.Widget _partHeader(String name, pw.Font font, pw.Font fontBold) {
-    return pw.Container(
-      width: double.infinity,
-      padding: const pw.EdgeInsets.symmetric(vertical: 5, horizontal: 8),
-      decoration: const pw.BoxDecoration(color: PdfColors.grey300),
-      child: pw.Text(
-        name,
-        textAlign: pw.TextAlign.center,
-        style: _ts(font, fontBold, 12, fontWeight: pw.FontWeight.bold),
-      ),
-    );
-  }
-
-  static pw.Widget _measurementTable(
-    List<ReportMeasurementRecord> records,
-    _PdfText labels,
-    AppLanguage language,
-    pw.Font font,
-    pw.Font fontBold,
+  static Map<String, List<ReportMeasurementRecord>> _groupByPartId(
+    List<ReportMeasurementRecord> measurements,
   ) {
-    final pw.TextStyle headerStyle =
-        _ts(font, fontBold, 10, fontWeight: pw.FontWeight.bold);
-    final pw.TextStyle cellStyle = _ts(font, fontBold, 10);
+    final Map<String, List<ReportMeasurementRecord>> map =
+        <String, List<ReportMeasurementRecord>>{};
+    for (final ReportMeasurementRecord item in measurements) {
+      map.putIfAbsent(item.partId, () => <ReportMeasurementRecord>[]).add(item);
+    }
+    return map;
+  }
 
-    return pw.Table(
-      border: pw.TableBorder.all(color: PdfColors.grey600, width: 0.5),
-      columnWidths: const <int, pw.TableColumnWidth>{
-        0: pw.FixedColumnWidth(30),
-        1: pw.FixedColumnWidth(70),
-        2: pw.FlexColumnWidth(2),
-        3: pw.FlexColumnWidth(3),
-      },
-      children: <pw.TableRow>[
-        pw.TableRow(
-          decoration: const pw.BoxDecoration(color: PdfColors.grey200),
-          children: <pw.Widget>[
-            _cell('#', headerStyle),
-            _cell('${labels.thickness}\n(${labels.unitMkm})', headerStyle),
-            _cell(labels.metalType, headerStyle),
-            _cell(labels.notes, headerStyle),
-          ],
-        ),
-        ...records.map((ReportMeasurementRecord rec) {
-          final String metalStr = _metalTypeLabel(rec.flags, language);
-          return pw.TableRow(
-            children: <pw.Widget>[
-              _cellWithDot(rec.pointNumber.toString(), rec.colorHex, cellStyle),
-              _cell(rec.valueMicrons.toString(), cellStyle),
-              _cell(metalStr, cellStyle),
-              _cell(_reportNote(rec), cellStyle),
-            ],
-          );
-        }),
-      ],
-    );
+  static ReportPartTemplate? _findPart(
+    ReportBodyTemplate template,
+    String partId,
+  ) {
+    for (final ReportPartTemplate part in template.parts) {
+      if (part.id == partId) {
+        return part;
+      }
+    }
+    return null;
   }
 
   static String _reportNote(ReportMeasurementRecord record) {
@@ -355,107 +210,30 @@ class ReportExportService {
     return '${record.statusMessage}. ${record.note}';
   }
 
-  static pw.Widget _cell(String text, pw.TextStyle style) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      child: pw.Text(text, style: style),
-    );
-  }
-
-  static pw.Widget _cellWithDot(
-    String text,
-    String colorHex,
-    pw.TextStyle style,
-  ) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      child: pw.Row(
-        mainAxisSize: pw.MainAxisSize.min,
-        children: <pw.Widget>[
-          pw.Container(
-            width: 10,
-            height: 10,
-            decoration: pw.BoxDecoration(
-              color: _pdfColorFromHex(colorHex),
-              shape: pw.BoxShape.circle,
-            ),
-          ),
-          pw.SizedBox(width: 4),
-          pw.Text(text, style: style),
-        ],
-      ),
-    );
-  }
-
-  static pw.Widget _legendRow(
-    String badge,
-    String description,
-    PdfColor color,
-    pw.Font font,
-    pw.Font fontBold,
-  ) {
-    return pw.Row(
-      children: <pw.Widget>[
-        pw.Container(
-          width: 28,
-          padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          decoration: pw.BoxDecoration(
-            color: color,
-            borderRadius: pw.BorderRadius.circular(3),
-          ),
-          child: pw.Text(
-            badge,
-            textAlign: pw.TextAlign.center,
-            style: _ts(font, fontBold, 9, fontWeight: pw.FontWeight.bold),
-          ),
-        ),
-        pw.SizedBox(width: 8),
-        pw.Text(description, style: _ts(font, fontBold, 10)),
-      ],
-    );
-  }
-
-  static pw.Widget _buildFooter(
-    pw.Context ctx,
-    AppStrings s,
-    pw.Font font,
-    pw.Font fontBold,
-  ) {
-    return pw.Align(
-      alignment: pw.Alignment.centerRight,
-      child: pw.Text(
-        '${_PdfText(s.language).pageNum} ${ctx.pageNumber}',
-        style: _ts(font, fontBold, 9, color: PdfColors.grey600),
-      ),
-    );
-  }
-
   static String _metalTypeLabel(int flags, AppLanguage language) {
     final bool isFe = (flags & 0x02) == 0x02;
     final bool isNfe = (flags & 0x01) == 0x01;
-    if (isFe) {
-      return language == AppLanguage.russian ? 'ЧЕРНЫЙ МЕТАЛЛ' : 'FERROUS METAL';
-    }
-    if (isNfe) {
-      return language == AppLanguage.russian
-          ? 'ЦВЕТНОЙ МЕТАЛЛ'
-          : 'NON-FERROUS METAL';
-    }
-    return '--';
-  }
+    final bool isZn = (flags & 0x08) == 0x08;
+    final bool isPutty = (flags & 0x04) == 0x04;
 
-  static PdfColor _pdfColorFromHex(String colorHex) {
-    try {
-      final String hex = colorHex.replaceAll('#', '');
-      final String value = hex.length == 6 ? 'FF$hex' : hex;
-      final int argb = int.parse(value, radix: 16);
-      final double r = ((argb >> 16) & 0xFF) / 255.0;
-      final double g = ((argb >> 8) & 0xFF) / 255.0;
-      final double b = (argb & 0xFF) / 255.0;
-      return PdfColor(r, g, b);
-    } catch (_) {
-      return PdfColors.grey;
+    if (isPutty) {
+      final String prefix = isFe ? 'FE + ' : (isNfe ? 'NFE + ' : '');
+      return language == AppLanguage.russian
+          ? '$prefix\u0428\u043f\u0430\u0442\u043b\u0435\u0432\u043a\u0430'
+          : '${prefix}Putty';
     }
+
+    final StringBuffer buf = StringBuffer();
+    if (isFe) {
+      buf.write('FE');
+    } else if (isNfe) {
+      buf.write('NFE');
+    }
+    if (isZn) {
+      if (buf.isNotEmpty) buf.write(' + ');
+      buf.write('ZN');
+    }
+    return buf.isEmpty ? '--' : buf.toString();
   }
 
   static String _formatDate(DateTime dt) {
@@ -467,76 +245,537 @@ class ReportExportService {
   static String _safeFilename(String title) {
     return title.replaceAll(RegExp(r'[\/\\:*?"<>|]'), '_');
   }
+
+  static String _bodyFile(String bodyId) {
+    return switch (bodyId) {
+      'station_wagon' => 'station_wagon',
+      'pickup_4_doors' => 'pickup_4_doors',
+      'pickup_2_doors' => 'pickup_2_doors',
+      _ => bodyId,
+    };
+  }
+
+  static pw.Widget _pdfHeader(
+    ArchivedReport report,
+    _ExportText labels,
+    String overviewSvg,
+  ) {
+    final List<pw.Widget> carLines = <pw.Widget>[
+      _pdfLine(labels.brand, report.brand),
+      _pdfLine(labels.model, report.model),
+      _pdfLine(labels.bodyType, report.carBody),
+      _pdfLine(labels.color, report.metadata.color ?? ''),
+      _pdfLine(labels.year, report.metadata.year ?? ''),
+      _pdfLine(labels.mileage, report.metadata.mileage ?? '0'),
+      _pdfLine(labels.plate, report.metadata.plate ?? ''),
+      _pdfLine('VIN', report.metadata.vin ?? ''),
+    ];
+
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: <pw.Widget>[
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: <pw.Widget>[
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: <pw.Widget>[
+                  pw.Text(
+                    'CARSYS',
+                    style: pw.TextStyle(
+                      fontSize: 27,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    report.company.isEmpty ? 'Expert company' : report.company,
+                    style: pw.TextStyle(
+                      fontSize: 11,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.SizedBox(height: 8),
+                  pw.Text(
+                    '${labels.carData}:',
+                    style: pw.TextStyle(
+                      fontSize: 10,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  ...carLines,
+                  pw.SizedBox(height: 5),
+                  pw.Text(
+                    '${labels.ownerInfo}:',
+                    style: pw.TextStyle(
+                      fontSize: 10,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  _pdfLine(labels.phone, report.metadata.ownerPhone ?? ''),
+                  _pdfLine(labels.ownerName, report.metadata.ownerName ?? ''),
+                ],
+              ),
+            ),
+            pw.SizedBox(width: 24),
+            pw.Expanded(
+              child: pw.Column(
+                children: <pw.Widget>[
+                  pw.Text(
+                    labels.reportTitleCase,
+                    style: const pw.TextStyle(fontSize: 17),
+                  ),
+                  pw.SizedBox(height: 26),
+                  pw.Container(
+                    height: 130,
+                    alignment: pw.Alignment.center,
+                    child: pw.SvgImage(
+                      svg: overviewSvg,
+                      fit: pw.BoxFit.contain,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _pdfPartSection({
+    required String partLabel,
+    required ReportPartTemplate? part,
+    required List<ReportMeasurementRecord> records,
+    required _ExportText labels,
+    required String overviewSvg,
+  }) {
+    final List<ReportMeasurementRecord> sorted =
+        List<ReportMeasurementRecord>.from(records)..sort(
+          (ReportMeasurementRecord a, ReportMeasurementRecord b) =>
+              a.pointNumber.compareTo(b.pointNumber),
+        );
+
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: <pw.Widget>[
+        pw.Container(
+          height: 24,
+          alignment: pw.Alignment.center,
+          color: const PdfColor.fromInt(0xFFF0F0F0),
+          child: pw.Text(
+            partLabel,
+            style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+          ),
+        ),
+        pw.SizedBox(height: 12),
+        pw.Container(
+          height: 120,
+          alignment: pw.Alignment.center,
+          child: _pdfSchemeWithPoints(
+            part: part,
+            records: sorted,
+            overviewSvg: overviewSvg,
+          ),
+        ),
+        pw.SizedBox(height: 10),
+        pw.Table(
+          border: pw.TableBorder.all(color: PdfColors.grey600, width: 0.4),
+          columnWidths: <int, pw.TableColumnWidth>{
+            0: const pw.FixedColumnWidth(28),
+            1: const pw.FixedColumnWidth(82),
+            2: const pw.FixedColumnWidth(135),
+            3: const pw.FlexColumnWidth(),
+          },
+          children: <pw.TableRow>[
+            pw.TableRow(
+              decoration: const pw.BoxDecoration(
+                color: PdfColor.fromInt(0xFFFAFAFA),
+              ),
+              children: <pw.Widget>[
+                _pdfCell('#', bold: true, align: pw.TextAlign.center),
+                _pdfCell(
+                  '${labels.thickness}\n(${labels.unitMkm})',
+                  bold: true,
+                  align: pw.TextAlign.center,
+                ),
+                _pdfCell(
+                  labels.metalBaseType,
+                  bold: true,
+                  align: pw.TextAlign.center,
+                ),
+                _pdfCell(
+                  labels.comment,
+                  bold: true,
+                  align: pw.TextAlign.center,
+                ),
+              ],
+            ),
+            ...sorted.map(
+              (ReportMeasurementRecord record) => pw.TableRow(
+                children: <pw.Widget>[
+                  _pdfCell('${record.pointNumber}', align: pw.TextAlign.center),
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 5,
+                    ),
+                    child: pw.Row(
+                      children: <pw.Widget>[
+                        pw.Container(
+                          width: 9,
+                          height: 9,
+                          decoration: pw.BoxDecoration(
+                            shape: pw.BoxShape.circle,
+                            color: _pdfColor(record.colorHex),
+                          ),
+                        ),
+                        pw.SizedBox(width: 9),
+                        pw.Text(
+                          '${record.valueMicrons}',
+                          style: const pw.TextStyle(fontSize: 9),
+                        ),
+                      ],
+                    ),
+                  ),
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    child: _pdfMetalBadge(record.flags, labels),
+                  ),
+                  _pdfCell(_reportNote(record)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _pdfSchemeWithPoints({
+    required ReportPartTemplate? part,
+    required List<ReportMeasurementRecord> records,
+    required String overviewSvg,
+  }) {
+    if (part == null) {
+      return pw.SvgImage(svg: overviewSvg, fit: pw.BoxFit.contain);
+    }
+
+    const double designWidth = 350;
+    const double designHeight = 400;
+    final Map<String, ReportMeasurementRecord> byPoint =
+        <String, ReportMeasurementRecord>{
+          for (final ReportMeasurementRecord record in records)
+            record.pointId: record,
+        };
+
+    return pw.AspectRatio(
+      aspectRatio: designWidth / designHeight,
+      child: pw.Stack(
+        children: <pw.Widget>[
+          pw.Positioned(
+            left: part.x,
+            top: part.y,
+            child: pw.Transform.rotate(
+              angle: part.angle * 3.141592653589793 / 180,
+              child: pw.Transform.scale(
+                scale: part.z,
+                child: pw.SizedBox(
+                  width: designWidth,
+                  height: designHeight,
+                  child: pw.SvgImage(svg: overviewSvg, fit: pw.BoxFit.contain),
+                ),
+              ),
+            ),
+          ),
+          ...part.points.map((ReportPointTemplate point) {
+            final ReportMeasurementRecord? record = byPoint[point.id];
+            return pw.Positioned(
+              left: point.x - 7,
+              top: point.y - 7,
+              child: pw.Container(
+                width: 14,
+                height: 14,
+                alignment: pw.Alignment.center,
+                decoration: pw.BoxDecoration(
+                  shape: pw.BoxShape.circle,
+                  color: record == null
+                      ? PdfColors.white
+                      : _pdfColor(record.colorHex),
+                  border: pw.Border.all(color: PdfColors.red, width: 0.6),
+                ),
+                child: pw.Text(
+                  '${point.number}',
+                  style: pw.TextStyle(
+                    fontSize: 6,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.blue800,
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _pdfLegend(_ExportText labels) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: <pw.Widget>[
+        _pdfLegendRow(labels.nfeBadge, labels.nfeLegend, PdfColors.yellow),
+        _pdfLegendRow(labels.znBadge, labels.znLegend, PdfColors.blue),
+        _pdfLegendRow(labels.puttyBadge, labels.puttyLegend, PdfColors.red),
+        _pdfLegendRow(labels.feBadge, labels.feLegend, PdfColors.black),
+      ],
+    );
+  }
+
+  static pw.Widget _pdfLegendRow(String badge, String text, PdfColor color) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(bottom: 5),
+      child: pw.Row(
+        children: <pw.Widget>[
+          _pdfBadge(badge, color),
+          pw.SizedBox(width: 18),
+          pw.Text('- $text', style: const pw.TextStyle(fontSize: 9)),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _pdfSignature(ArchivedReport report, _ExportText labels) {
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.end,
+      children: <pw.Widget>[
+        pw.Expanded(
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: <pw.Widget>[
+              pw.RichText(
+                text: pw.TextSpan(
+                  children: <pw.InlineSpan>[
+                    pw.TextSpan(
+                      text: '${labels.reportComposed} ',
+                      style: pw.TextStyle(
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                    pw.TextSpan(
+                      text: _formatDate(report.createdAt).split(' ').first,
+                      style: pw.TextStyle(
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _pdfLine(labels.expertNameShort, report.expert),
+              _pdfLine(labels.position, report.expert),
+              _pdfLine(labels.deviceName, report.metadata.deviceName ?? '--'),
+              _pdfLine(
+                labels.serialNumber,
+                report.metadata.deviceSerial ?? '--',
+              ),
+            ],
+          ),
+        ),
+        pw.Container(
+          width: 130,
+          child: pw.Column(
+            children: <pw.Widget>[
+              pw.Divider(color: PdfColors.black, thickness: 0.6),
+              pw.Text(labels.signature, style: const pw.TextStyle(fontSize: 6)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _pdfLine(String label, String value) {
+    return pw.RichText(
+      text: pw.TextSpan(
+        children: <pw.InlineSpan>[
+          pw.TextSpan(
+            text: '$label: ',
+            style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+          ),
+          pw.TextSpan(
+            text: value.trim().isEmpty ? '' : value,
+            style: const pw.TextStyle(fontSize: 10),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _pdfCell(
+    String text, {
+    bool bold = false,
+    pw.TextAlign align = pw.TextAlign.left,
+  }) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+      child: pw.Text(
+        text,
+        textAlign: align,
+        style: pw.TextStyle(
+          fontSize: 9,
+          fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+        ),
+      ),
+    );
+  }
+
+  static pw.Widget _pdfMetalBadge(int flags, _ExportText labels) {
+    final bool isFe = (flags & 0x02) == 0x02;
+    final bool isNfe = (flags & 0x01) == 0x01;
+    final bool isZn = (flags & 0x08) == 0x08;
+    final bool isPutty = (flags & 0x04) == 0x04;
+
+    if (isPutty) {
+      return _pdfBadge(labels.puttyBadge, PdfColors.red);
+    }
+    if (isZn) {
+      return _pdfBadge(labels.znBadge, PdfColors.blue);
+    }
+    if (isFe) {
+      return _pdfBadge(labels.feBadge, PdfColors.black);
+    }
+    if (isNfe) {
+      return _pdfBadge(labels.nfeBadge, PdfColors.yellow);
+    }
+    return pw.Text('--', style: const pw.TextStyle(fontSize: 9));
+  }
+
+  static pw.Widget _pdfBadge(String label, PdfColor color) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+      decoration: pw.BoxDecoration(
+        color: color,
+        borderRadius: pw.BorderRadius.circular(3),
+      ),
+      child: pw.Text(
+        label,
+        style: pw.TextStyle(
+          color: PdfColors.white,
+          fontSize: 8,
+          fontWeight: pw.FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  static PdfColor _pdfColor(String colorHex) {
+    final String normalized = colorHex.replaceAll('#', '');
+    final int value = int.parse(
+      normalized.length == 6 ? 'FF$normalized' : normalized,
+      radix: 16,
+    );
+    final int red = (value >> 16) & 0xFF;
+    final int green = (value >> 8) & 0xFF;
+    final int blue = value & 0xFF;
+    return PdfColor(red / 255, green / 255, blue / 255);
+  }
 }
 
-class _PdfText {
-  const _PdfText(this.language);
+class _ExportText {
+  const _ExportText(this.language);
 
   final AppLanguage language;
 
   bool get _isEnglish => language == AppLanguage.english;
 
-  String get report => _isEnglish ? 'REPORT' : 'ОТЧЕТ';
+  String get report => _isEnglish ? 'REPORT' : '\u041e\u0422\u0427\u0415\u0422';
+  String get reportTitleCase =>
+      _isEnglish ? 'Report' : '\u041e\u0442\u0447\u0435\u0442';
   String get company => _isEnglish
       ? 'Company'
-      : 'Компания';
+      : '\u041a\u043e\u043c\u043f\u0430\u043d\u0438\u044f';
   String get carData => _isEnglish
       ? 'Car data'
-      : 'Данные об автомобиле';
+      : '\u0414\u0430\u043d\u043d\u044b\u0435 \u043e\u0431 \u0430\u0432\u0442\u043e\u043c\u043e\u0431\u0438\u043b\u0435';
   String get ownerInfo => _isEnglish
       ? 'Owner information'
-      : 'Информация о владельце';
+      : '\u0418\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u044f \u043e \u0432\u043b\u0430\u0434\u0435\u043b\u044c\u0446\u0435';
   String get detailedMeasurements => _isEnglish
       ? 'Detailed measurements'
-      : 'Подробные измерения';
-  String get brand => _isEnglish ? 'Brand' : 'Марка';
+      : '\u041f\u043e\u0434\u0440\u043e\u0431\u043d\u044b\u0435 \u0438\u0437\u043c\u0435\u0440\u0435\u043d\u0438\u044f';
+  String get brand => _isEnglish ? 'Brand' : '\u041c\u0430\u0440\u043a\u0430';
   String get model =>
-      _isEnglish ? 'Model' : 'Модель';
+      _isEnglish ? 'Model' : '\u041c\u043e\u0434\u0435\u043b\u044c';
   String get bodyType => _isEnglish
       ? 'Body type'
-      : 'Тип кузова';
-  String get color => _isEnglish ? 'Color' : 'Цвет';
-  String get year => _isEnglish ? 'Year' : 'Год';
+      : '\u0422\u0438\u043f \u043a\u0443\u0437\u043e\u0432\u0430';
+  String get color => _isEnglish ? 'Color' : '\u0426\u0432\u0435\u0442';
+  String get year => _isEnglish ? 'Year' : '\u0413\u043e\u0434';
   String get mileage =>
-      _isEnglish ? 'Mileage' : 'Пробег';
+      _isEnglish ? 'Mileage' : '\u041f\u0440\u043e\u0431\u0435\u0433';
   String get plate => _isEnglish
       ? 'Plate'
-      : 'Гос. номер';
+      : '\u0413\u043e\u0441. \u043d\u043e\u043c\u0435\u0440';
   String get phone =>
-      _isEnglish ? 'Phone' : 'Телефон';
-  String get ownerName => _isEnglish ? 'Name' : 'Имя';
+      _isEnglish ? 'Phone' : '\u0422\u0435\u043b\u0435\u0444\u043e\u043d';
+  String get ownerName => _isEnglish ? 'Name' : '\u0418\u043c\u044f';
   String get thickness =>
-      _isEnglish ? 'Thickness' : 'Толщина';
-  String get unitMkm => _isEnglish ? 'MKM' : 'МКМ';
+      _isEnglish ? 'Thickness' : '\u0422\u043e\u043b\u0449\u0438\u043d\u0430';
+  String get unitMkm => _isEnglish ? 'MKM' : '\u041c\u041a\u041c';
   String get metalType => _isEnglish
       ? 'Metal type'
-      : 'Тип металла';
+      : '\u0422\u0438\u043f \u043c\u0435\u0442\u0430\u043b\u043b\u0430';
   String get notes => _isEnglish
       ? 'Notes'
-      : 'Примечания';
+      : '\u041f\u0440\u0438\u043c\u0435\u0447\u0430\u043d\u0438\u044f';
+  String get comment => _isEnglish
+      ? 'Comment'
+      : '\u041a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0439';
+  String get metalBaseType => _isEnglish
+      ? 'Base metal type'
+      : '\u0422\u0438\u043f \u043c\u0435\u0442\u0430\u043b\u043b\u0430 \u043e\u0441\u043d\u043e\u0432\u044b';
   String get reportCreated => _isEnglish
       ? 'Report created'
-      : 'Отчет создан';
+      : '\u041e\u0442\u0447\u0435\u0442 \u0441\u043e\u0437\u0434\u0430\u043d';
   String get expert =>
-      _isEnglish ? 'Expert' : 'Эксперт';
+      _isEnglish ? 'Expert' : '\u042d\u043a\u0441\u043f\u0435\u0440\u0442';
   String get deviceName => _isEnglish
       ? 'Device name'
-      : 'Название устройства';
+      : '\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430';
   String get serialNumber => _isEnglish
       ? 'Serial number'
-      : 'Серийный номер';
-  String get fe => _isEnglish
-      ? 'FE (ferrous metal)'
-      : 'FE (черный металл)';
-  String get nfe => _isEnglish
-      ? 'NFE (non-ferrous metal)'
-      : 'NFE (цветной металл)';
-  String get zn => _isEnglish
-      ? 'ZN (galvanized)'
-      : 'ZN (оцинкованный)';
-  String get putty => _isEnglish
-      ? 'Putty / filler detected'
-      : 'Обнаружена шпатлевка';
-  String get pageNum =>
-      _isEnglish ? 'Page' : 'Страница';
+      : '\u0421\u0435\u0440\u0438\u0439\u043d\u044b\u0439 \u043d\u043e\u043c\u0435\u0440';
+  String get page => _isEnglish ? 'Page' : '\u0421\u0442\u0440.';
+  String get signature =>
+      _isEnglish ? 'signature' : '\u043f\u043e\u0434\u043f\u0438\u0441\u044c';
+  String get reportComposed => _isEnglish
+      ? 'Report composed'
+      : '\u041e\u0442\u0447\u0435\u0442 \u0441\u043e\u0441\u0442\u0430\u0432\u043b\u0435\u043d';
+  String get expertNameShort => _isEnglish ? 'Full name' : '\u0424\u0418\u041e';
+  String get position => _isEnglish
+      ? 'Position'
+      : '\u0414\u043e\u043b\u0436\u043d\u043e\u0441\u0442\u044c';
+  String get nfeBadge => _isEnglish ? 'NFE' : '\u0426\u0412.\u041c\u0415\u0422';
+  String get znBadge => _isEnglish ? 'ZINC' : '\u0426\u0418\u041d\u041a';
+  String get puttyBadge => _isEnglish ? 'PUTTY' : '\u0428\u041f\u0410\u0422.';
+  String get feBadge =>
+      _isEnglish ? 'FE' : '\u0427\u0415\u0420\u041d.\u041c\u0415\u0422';
+  String get nfeLegend => _isEnglish
+      ? 'Non-ferrous metal base'
+      : '\u041e\u0441\u043d\u043e\u0432\u0430 \u0438\u0437 \u0446\u0432\u0435\u0442\u043d\u043e\u0433\u043e \u043c\u0435\u0442\u0430\u043b\u043b\u0430';
+  String get znLegend => _isEnglish
+      ? 'Galvanizing sign'
+      : '\u041f\u0440\u0438\u0437\u043d\u0430\u043a \u043e\u0446\u0438\u043d\u043a\u043e\u0432\u043a\u0438';
+  String get puttyLegend => _isEnglish
+      ? 'Ferromagnetic filler sign'
+      : '\u041f\u0440\u0438\u0437\u043d\u0430\u043a \u0444\u0435\u0440\u0440\u043e\u043c\u0430\u0433\u043d\u0438\u0442\u043d\u043e\u0439 \u0448\u043f\u0430\u0442\u043b\u0435\u0432\u043a\u0438';
+  String get feLegend => _isEnglish
+      ? 'Black metal base'
+      : '\u041e\u0441\u043d\u043e\u0432\u0430 \u0438\u0437 \u0447\u0435\u0440\u043d\u043e\u0433\u043e \u043c\u0435\u0442\u0430\u043b\u043b\u0430';
 }
