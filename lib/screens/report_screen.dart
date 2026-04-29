@@ -516,6 +516,10 @@ class _OptionSheetState<T> extends State<_OptionSheet<T>> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final bool isDark = theme.brightness == Brightness.dark;
+    final MediaQueryData mediaQuery = MediaQuery.of(context);
+    final double keyboardInset = mediaQuery.viewInsets.bottom;
+    final double availableHeight =
+        mediaQuery.size.height - mediaQuery.padding.top - keyboardInset - 24;
     final List<T> filtered = widget.options.where((T item) {
       return widget
           .labelOf(item)
@@ -523,86 +527,98 @@ class _OptionSheetState<T> extends State<_OptionSheet<T>> {
           .contains(_query.trim().toLowerCase());
     }).toList();
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1B2027) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              width: 54,
-              height: 5,
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF4C5866) : const Color(0xFFB8C0CB),
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              widget.title,
-              style: TextStyle(
-                color: theme.colorScheme.onSurface,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            if (widget.searchable) ...<Widget>[
-              const SizedBox(height: 14),
-              TextField(
-                onChanged: (String value) {
-                  setState(() {
-                    _query = value;
-                  });
-                },
-                decoration: InputDecoration(
-                  hintText: widget.searchHint,
-                  hintStyle: TextStyle(
-                    color: isDark
-                        ? const Color(0xFF96A0AD)
-                        : const Color(0xFF94A3B8),
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      padding: EdgeInsets.only(bottom: keyboardInset),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: availableHeight.clamp(260.0, mediaQuery.size.height * 0.92),
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1B2027) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  width: 54,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF4C5866) : const Color(0xFFB8C0CB),
+                    borderRadius: BorderRadius.circular(999),
                   ),
-                  filled: true,
-                  fillColor:
-                      isDark ? const Color(0xFF151A20) : const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  widget.title,
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurface,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
                   ),
-                  prefixIcon: const Icon(Icons.search),
                 ),
-              ),
-            ],
-            const SizedBox(height: 14),
-            Flexible(
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: filtered.length,
-                separatorBuilder: (_, _) => Divider(
-                  height: 1,
-                  color: isDark ? const Color(0xFF2D3640) : const Color(0xFFE5E7EB),
-                ),
-                itemBuilder: (BuildContext context, int index) {
-                  final T item = filtered[index];
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      widget.labelOf(item),
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface,
-                        fontWeight: FontWeight.w700,
+                if (widget.searchable) ...<Widget>[
+                  const SizedBox(height: 14),
+                  TextField(
+                    onChanged: (String value) {
+                      setState(() {
+                        _query = value;
+                      });
+                    },
+                    decoration: InputDecoration(
+                      hintText: widget.searchHint,
+                      hintStyle: TextStyle(
+                        color: isDark
+                            ? const Color(0xFF96A0AD)
+                            : const Color(0xFF94A3B8),
                       ),
+                      filled: true,
+                      fillColor:
+                          isDark ? const Color(0xFF151A20) : const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                      prefixIcon: const Icon(Icons.search),
                     ),
-                    onTap: () => Navigator.of(context).pop(item),
-                  );
-                },
-              ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Expanded(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) => Divider(
+                      height: 1,
+                      color: isDark ? const Color(0xFF2D3640) : const Color(0xFFE5E7EB),
+                    ),
+                    itemBuilder: (BuildContext context, int index) {
+                      final T item = filtered[index];
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          widget.labelOf(item),
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurface,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        onTap: () => Navigator.of(context).pop(item),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -1,19 +1,10 @@
 import 'package:flutter/material.dart';
 
-enum AppLanguage {
-  russian,
-  english,
-}
+enum AppLanguage { russian, english }
 
-enum AppThemeVariant {
-  light,
-  dark,
-}
+enum AppThemeVariant { light, dark }
 
-enum AppUnit {
-  millimeters,
-  microns,
-}
+enum AppUnit { millimeters, microns }
 
 class AppStrings {
   const AppStrings._(this.language);
@@ -63,9 +54,8 @@ class AppStrings {
       isEnglish ? 'Calibration settings' : 'Настройка калибровок';
   String get settingsZincDetector =>
       isEnglish ? 'Zinc coating detector' : 'Детектор оцинковки';
-  String get settingsMagneticDetector => isEnglish
-      ? 'Magnetic filler detector'
-      : 'Детектор магнитной шпатлевки';
+  String get settingsMagneticDetector =>
+      isEnglish ? 'Magnetic filler detector' : 'Детектор магнитной шпатлевки';
   String get settingsHints =>
       isEnglish ? 'Measurement rules' : 'Правила измерения';
   String get settingsGaugeInfo =>
@@ -77,11 +67,15 @@ class AppStrings {
   String get settingsDebug =>
       isEnglish ? 'Debug information' : 'Отладочная информация';
   String get settingsReportTemplateCard =>
-      isEnglish ? 'Report template' : 'Шаблон отчета';
+      isEnglish ? 'Report template' : 'Настройки отчетов';
   String get settingsManualCard =>
       isEnglish ? 'User\nmanual' : 'Руководство\nпользователя';
   String get settingsAnimationSpeed =>
       isEnglish ? 'Animation speed' : 'Скорость анимации';
+  String get settingsBuyGauge =>
+      isEnglish ? 'Buy a thickness gauge' : 'Купить толщиномер';
+  String get settingsThicknessTable =>
+      isEnglish ? 'Thickness table' : 'Таблица толщин';
   String get languageRussian => isEnglish ? 'Russian' : 'Русский';
   String get languageEnglish => 'English';
   String get themeLight => isEnglish ? 'Light' : 'Светлая';
@@ -103,30 +97,25 @@ class AppStrings {
       : 'Выберите минимальную и максимальную толщину, цвет и текст сообщения. Диапазоны не должны пересекаться.';
   String get rangeStart =>
       isEnglish ? 'Range start, mkm' : 'Начало диапазона, мкм';
-  String get rangeEnd =>
-      isEnglish ? 'Range end, mkm' : 'Конец диапазона, мкм';
+  String get rangeEnd => isEnglish ? 'Range end, mkm' : 'Конец диапазона, мкм';
   String get rangeMessage => isEnglish ? 'Message text' : 'Текст сообщения';
   String get rangeMessageColor =>
       isEnglish ? 'Message color' : 'Цвет сообщения';
-  String get rangeEnabled =>
-      isEnglish ? 'Use range' : 'Использовать диапазон';
+  String get rangeEnabled => isEnglish ? 'Use range' : 'Использовать диапазон';
   String get save => isEnglish ? 'SAVE' : 'СОХРАНИТЬ';
   String get add => isEnglish ? 'ADD' : 'ДОБАВИТЬ';
   String get cancel => isEnglish ? 'CANCEL' : 'ОТМЕНА';
   String get ok => 'OK';
   String get chooseColor => isEnglish ? 'Choose color' : 'Выбрать цвет';
 
-  String get archiveTitle =>
-      isEnglish ? 'REPORT ARCHIVE' : 'АРХИВ ОТЧЕТОВ';
-  String get archiveEmpty => isEnglish
-      ? 'No reports yet'
-      : 'Отчеты пока не созданы';
+  String get archiveTitle => isEnglish ? 'REPORT ARCHIVE' : 'АРХИВ ОТЧЕТОВ';
+  String get archiveEmpty =>
+      isEnglish ? 'No reports yet' : 'Отчеты пока не созданы';
   String get archiveEmptyHint => isEnglish
       ? 'Create a report on the Report tab and it will appear here.'
       : 'Создайте отчет на вкладке "Отчет", и он появится здесь.';
   String get archiveCreated => isEnglish ? 'Created' : 'Создан';
-  String get archiveMeasurements =>
-      isEnglish ? 'Measurements' : 'Измерений';
+  String get archiveMeasurements => isEnglish ? 'Measurements' : 'Измерений';
 
   String get reportTitle => isEnglish ? 'REPORT' : 'ОТЧЕТ';
   String get reportSubtitle => isEnglish
@@ -137,17 +126,12 @@ class AppStrings {
   String get reportBody => isEnglish ? 'Car body' : 'Тип кузова';
   String get reportCompany => isEnglish ? 'Company' : 'Компания';
   String get reportExpert => isEnglish ? 'Expert' : 'Эксперт';
-  String get reportNotSelected =>
-      isEnglish ? 'Not selected' : 'Не выбрано';
-  String get reportSearchBrand =>
-      isEnglish ? 'Search brand' : 'Поиск марки';
-  String get reportSearchModel =>
-      isEnglish ? 'Search model' : 'Поиск модели';
-  String get reportStart =>
-      isEnglish ? 'START MEASURING' : 'НАЧАТЬ ИЗМЕРЕНИЕ';
-  String get reportDraftReady => isEnglish
-      ? 'Inspection card is ready'
-      : 'Карточка осмотра готова';
+  String get reportNotSelected => isEnglish ? 'Not selected' : 'Не выбрано';
+  String get reportSearchBrand => isEnglish ? 'Search brand' : 'Поиск марки';
+  String get reportSearchModel => isEnglish ? 'Search model' : 'Поиск модели';
+  String get reportStart => isEnglish ? 'START MEASURING' : 'НАЧАТЬ ИЗМЕРЕНИЕ';
+  String get reportDraftReady =>
+      isEnglish ? 'Inspection card is ready' : 'Карточка осмотра готова';
   String get reportDraftHint => isEnglish
       ? 'Select all fields to create a report and start measuring.'
       : 'Выберите все поля, чтобы создать отчет и начать измерение.';
@@ -161,9 +145,8 @@ class AppStrings {
   String get homeAuto => isEnglish ? 'AUTO' : 'АВТО';
   String get homeMetalType => isEnglish ? 'METAL TYPE' : 'ТИП МЕТАЛЛА';
   String get homeUnitMkm => isEnglish ? 'MKM' : 'МКМ';
-  String get homeDisconnected => isEnglish
-      ? 'THICKNESS GAUGE NOT CONNECTED'
-      : 'ТОЛЩИНОМЕР НЕ ПОДКЛЮЧЕН';
+  String get homeDisconnected =>
+      isEnglish ? 'THICKNESS GAUGE NOT CONNECTED' : 'ТОЛЩИНОМЕР НЕ ПОДКЛЮЧЕН';
   String get homeConnect => isEnglish ? 'CONNECT' : 'ПОДКЛЮЧИТЬ';
   String get homeHowToConnect => isEnglish
       ? 'How to connect the thickness gauge'
@@ -177,8 +160,6 @@ class AppStrings {
   String get homeConnectStep3 => isEnglish
       ? 'Allow Bluetooth permissions if the system requests them.'
       : 'Разрешите доступ к Bluetooth, если система этого потребует.';
-  String get homeSort => isEnglish ? 'Sort' : 'Сортировка';
-  String get homeAction => isEnglish ? 'Action' : 'Действие';
   String get homeInRange => isEnglish
       ? 'VALUE IS NORMAL, FACTORY PAINT'
       : 'ПОКАЗАТЕЛЬ В НОРМЕ, ПОКРЫТИЕ ЗАВОДСКОЕ';
@@ -191,11 +172,12 @@ class AppStrings {
   String get homeMetalBlackZinc =>
       isEnglish ? 'BLACK METAL + ZINC' : 'ЧЕРНЫЙ МЕТАЛЛ + ЦИНК';
   String get homeMetalBlack => isEnglish ? 'BLACK METAL' : 'ЧЕРНЫЙ МЕТАЛЛ';
+  String get homeMetalColor =>
+      isEnglish ? 'NON-FERROUS METAL' : 'ЦВЕТНОЙ МЕТАЛЛ';
   String get homeMagneticFiller =>
       isEnglish ? 'MAGNETIC FILLER' : 'МАГНИТНАЯ ШПАТЛЕВКА';
-  String get homeNoMeasurements => isEnglish
-      ? 'No measurements yet'
-      : 'Измерений пока нет';
+  String get homeNoMeasurements =>
+      isEnglish ? 'No measurements yet' : 'Измерений пока нет';
   String get homeNoMeasurementsHint => isEnglish
       ? 'Create a report and start measuring to fill the list.'
       : 'Создайте отчет и начните измерение, чтобы заполнить список.';
@@ -203,15 +185,13 @@ class AppStrings {
   String get homeMinimum => isEnglish ? 'Minimum' : 'Минимум';
   String get homeMaximum => isEnglish ? 'Maximum' : 'Максимум';
   String get homeAverage => isEnglish ? 'Average' : 'Среднее';
-  String get homeMeasurementsCount =>
-      isEnglish ? 'Measurements' : 'Измерений';
+  String get homeMeasurementsCount => isEnglish ? 'Measurements' : 'Измерений';
   String get homeComparisonMode =>
       isEnglish ? 'Comparison mode' : 'Режим сравнения';
   String get homeConnectedTo => isEnglish ? 'Connected to' : 'Подключено к';
 
-  String get rangeTooThin => isEnglish
-      ? 'Paint layer is too thin'
-      : 'Слишком тонкий слой краски';
+  String get rangeTooThin =>
+      isEnglish ? 'Paint layer is too thin' : 'Слишком тонкий слой краски';
   String get rangeOriginal =>
       isEnglish ? 'Original paint layer' : 'Оригинальный слой краски';
   String get rangeSecondLayer =>
@@ -230,11 +210,13 @@ class AppStrings {
       isEnglish ? 'Optional note' : 'Примечание (необязательно)';
   String get reportExportPdf => isEnglish ? 'Export PDF' : 'Экспорт PDF';
   String get reportExportTxt => isEnglish ? 'Export TXT' : 'Экспорт TXT';
-  String get reportDeleteAction => isEnglish ? 'Delete report' : 'Удалить отчет';
+  String get reportDeleteAction =>
+      isEnglish ? 'Delete report' : 'Удалить отчет';
   String get reportDeleteConfirm =>
       isEnglish ? 'Delete this report?' : 'Удалить этот отчет?';
-  String get reportDeleteHint =>
-      isEnglish ? 'This action cannot be undone.' : 'Это действие нельзя отменить.';
+  String get reportDeleteHint => isEnglish
+      ? 'This action cannot be undone.'
+      : 'Это действие нельзя отменить.';
   String get reportEditMeta =>
       isEnglish ? 'Edit report' : 'Редактировать отчет';
   String get reportNameField => isEnglish ? 'Report name' : 'Название отчета';
@@ -249,8 +231,7 @@ class AppStrings {
   // PDF strings
   String get pdfReport => isEnglish ? 'REPORT' : 'ОТЧЕТ';
   String get pdfCompany => isEnglish ? 'Company' : 'Компания';
-  String get pdfCarData =>
-      isEnglish ? 'Car data' : 'Данные об автомобиле';
+  String get pdfCarData => isEnglish ? 'Car data' : 'Данные об автомобиле';
   String get pdfOwnerInfo =>
       isEnglish ? 'Owner information' : 'Информация о владельце';
   String get pdfDetailedMeasurements =>
@@ -269,18 +250,14 @@ class AppStrings {
   String get pdfMetalType => isEnglish ? 'Metal type' : 'Тип металла';
   String get pdfNotes => isEnglish ? 'Notes' : 'Примечания';
   String get pdfPageNum => isEnglish ? 'Page' : 'Страница';
-  String get pdfReportCreated =>
-      isEnglish ? 'Report created' : 'Отчет создан';
+  String get pdfReportCreated => isEnglish ? 'Report created' : 'Отчет создан';
   String get pdfExpert => isEnglish ? 'Expert' : 'Эксперт';
-  String get pdfDeviceName =>
-      isEnglish ? 'Device name' : 'Название устройства';
-  String get pdfSerialNumber =>
-      isEnglish ? 'Serial number' : 'Серийный номер';
+  String get pdfDeviceName => isEnglish ? 'Device name' : 'Название устройства';
+  String get pdfSerialNumber => isEnglish ? 'Serial number' : 'Серийный номер';
   String get pdfFe => isEnglish ? 'FE (ferrous metal)' : 'FE (чёрный металл)';
   String get pdfNfe =>
       isEnglish ? 'NFE (non-ferrous metal)' : 'NFE (цветной металл)';
-  String get pdfZn =>
-      isEnglish ? 'ZN (galvanized)' : 'ZN (оцинкованный)';
+  String get pdfZn => isEnglish ? 'ZN (galvanized)' : 'ZN (оцинкованный)';
   String get pdfPutty =>
       isEnglish ? 'Putty / filler detected' : 'Обнаружена шпатлевка';
 }
@@ -314,8 +291,9 @@ ThemeData buildAppTheme(AppThemeVariant variant) {
     bottomNavigationBarTheme: BottomNavigationBarThemeData(
       backgroundColor: scheme.surface,
       selectedItemColor: scheme.onSurface,
-      unselectedItemColor:
-          isDark ? const Color(0xFF7F8792) : const Color(0xFFA7B2BE),
+      unselectedItemColor: isDark
+          ? const Color(0xFF7F8792)
+          : const Color(0xFFA7B2BE),
     ),
     dividerColor: isDark ? const Color(0xFF2A3038) : const Color(0xFFE1E6EF),
   );

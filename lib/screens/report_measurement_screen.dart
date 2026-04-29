@@ -9,6 +9,7 @@ import '../models/app_models.dart';
 class ReportMeasurementScreen extends StatelessWidget {
   const ReportMeasurementScreen({
     super.key,
+    required this.animationDuration,
     required this.language,
     required this.theme,
     required this.session,
@@ -25,6 +26,7 @@ class ReportMeasurementScreen extends StatelessWidget {
     required this.onBackPressed,
   });
 
+  final Duration animationDuration;
   final AppLanguage language;
   final AppThemeVariant theme;
   final ActiveReportSession session;
@@ -80,6 +82,7 @@ class ReportMeasurementScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   _SchemeCanvas(
+                    animationDuration: animationDuration,
                     session: session,
                     selectedPart: selectedPart,
                     onPointSelected: onPointSelected,
@@ -317,6 +320,7 @@ class _ValueParts {
 
 class _SchemeCanvas extends StatelessWidget {
   const _SchemeCanvas({
+    required this.animationDuration,
     required this.session,
     required this.selectedPart,
     required this.onPointSelected,
@@ -324,6 +328,7 @@ class _SchemeCanvas extends StatelessWidget {
     required this.colors,
   });
 
+  final Duration animationDuration;
   final ActiveReportSession session;
   final ReportPartTemplate? selectedPart;
   final ValueChanged<String> onPointSelected;
@@ -342,6 +347,7 @@ class _SchemeCanvas extends StatelessWidget {
       child: selectedPart == null
           ? _BodyOverview(template: session.template)
           : _SelectedPartView(
+              animationDuration: animationDuration,
               session: session,
               selectedPart: selectedPart!,
               onPointSelected: onPointSelected,
@@ -373,6 +379,7 @@ class _SelectedPartView extends StatelessWidget {
   const _SelectedPartView({
     required this.session,
     required this.selectedPart,
+    required this.animationDuration,
     required this.onPointSelected,
     required this.isRussian,
     required this.colors,
@@ -380,6 +387,7 @@ class _SelectedPartView extends StatelessWidget {
 
   final ActiveReportSession session;
   final ReportPartTemplate selectedPart;
+  final Duration animationDuration;
   final ValueChanged<String> onPointSelected;
   final bool isRussian;
   final _MeasurementColors colors;
@@ -436,18 +444,45 @@ class _SelectedPartView extends StatelessWidget {
                     top: selectedPart.y * scaleY,
                     width: designWidth * scaleX,
                     height: designHeight * scaleY,
-                    child: Transform.rotate(
-                      angle: selectedPart.angle * math.pi / 180,
-                      alignment: Alignment.center,
-                      child: Transform.scale(
-                        scale: selectedPart.z,
+                    child: AnimatedSwitcher(
+                      duration: animationDuration,
+                      switchInCurve: Curves.easeOut,
+                      switchOutCurve: Curves.easeIn,
+                      transitionBuilder:
+                          (Widget child, Animation<double> animation) {
+                            final Animation<double> fade = CurvedAnimation(
+                              parent: animation,
+                              curve: Curves.easeOut,
+                            );
+                            final Animation<double> scale =
+                                Tween<double>(begin: 0.985, end: 1.0).animate(
+                                  CurvedAnimation(
+                                    parent: animation,
+                                    curve: Curves.easeOutCubic,
+                                  ),
+                                );
+                            return FadeTransition(
+                              opacity: fade,
+                              child: ScaleTransition(
+                                scale: scale,
+                                child: child,
+                              ),
+                            );
+                          },
+                      child: Transform.rotate(
+                        key: ValueKey<String>(selectedPart.id),
+                        angle: selectedPart.angle * math.pi / 180,
                         alignment: Alignment.center,
-                        child: SizedBox(
-                          width: designWidth * scaleX,
-                          height: designHeight * scaleY,
-                          child: SvgPicture.asset(
-                            _SchemeAssets.overviewAsset(session.template.bodyId),
-                            fit: BoxFit.contain,
+                        child: Transform.scale(
+                          scale: selectedPart.z,
+                          alignment: Alignment.center,
+                          child: SizedBox(
+                            width: designWidth * scaleX,
+                            height: designHeight * scaleY,
+                            child: SvgPicture.asset(
+                              _SchemeAssets.overviewAsset(session.template.bodyId),
+                              fit: BoxFit.contain,
+                            ),
                           ),
                         ),
                       ),

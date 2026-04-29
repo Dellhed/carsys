@@ -38,17 +38,14 @@ class ReportExportService {
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 40),
-        footer: (pw.Context ctx) => _buildFooter(ctx, s),
+        footer: (pw.Context ctx) => _buildFooter(ctx, s, font, fontBold),
         build: (pw.Context ctx) {
           return <pw.Widget>[
             // ── Title ──────────────────────────────────────────────────────
             pw.Center(
               child: pw.Text(
                 labels.report,
-                style: pw.TextStyle(
-                  fontSize: 22,
-                  fontWeight: pw.FontWeight.bold,
-                ),
+                style: _ts(font, fontBold, 22, fontWeight: pw.FontWeight.bold),
               ),
             ),
             pw.SizedBox(height: 6),
@@ -56,31 +53,31 @@ class ReportExportService {
             pw.SizedBox(height: 10),
 
             // ── Company ────────────────────────────────────────────────────
-            _labelValue(labels.company, report.company, bold: true),
+            _labelValue(labels.company, report.company, font, fontBold, bold: true),
             pw.SizedBox(height: 12),
 
             // ── Car data ───────────────────────────────────────────────────
-            _sectionHeader('${labels.carData}:'),
+            _sectionHeader('${labels.carData}:', font, fontBold),
             pw.SizedBox(height: 6),
-            _labelValue(labels.brand, report.brand),
-            _labelValue(labels.model, report.model),
-            _labelValue(labels.bodyType, report.carBody),
-            _labelValue(labels.color, report.metadata.color ?? '--'),
-            _labelValue(labels.year, report.metadata.year ?? '--'),
-            _labelValue(labels.mileage, report.metadata.mileage ?? '--'),
-            _labelValue(labels.plate, report.metadata.plate ?? '--'),
-            _labelValue('VIN', report.metadata.vin ?? '--'),
+            _labelValue(labels.brand, report.brand, font, fontBold),
+            _labelValue(labels.model, report.model, font, fontBold),
+            _labelValue(labels.bodyType, report.carBody, font, fontBold),
+            _labelValue(labels.color, report.metadata.color ?? '--', font, fontBold),
+            _labelValue(labels.year, report.metadata.year ?? '--', font, fontBold),
+            _labelValue(labels.mileage, report.metadata.mileage ?? '--', font, fontBold),
+            _labelValue(labels.plate, report.metadata.plate ?? '--', font, fontBold),
+            _labelValue('VIN', report.metadata.vin ?? '--', font, fontBold),
             pw.SizedBox(height: 12),
 
             // ── Owner information ──────────────────────────────────────────
-            _sectionHeader('${labels.ownerInfo}:'),
+            _sectionHeader('${labels.ownerInfo}:', font, fontBold),
             pw.SizedBox(height: 6),
-            _labelValue(labels.phone, report.metadata.ownerPhone ?? '--'),
-            _labelValue(labels.ownerName, report.metadata.ownerName ?? '--'),
+            _labelValue(labels.phone, report.metadata.ownerPhone ?? '--', font, fontBold),
+            _labelValue(labels.ownerName, report.metadata.ownerName ?? '--', font, fontBold),
             pw.SizedBox(height: 12),
 
             // ── Detailed measurements ──────────────────────────────────────
-            _sectionHeader(labels.detailedMeasurements),
+            _sectionHeader(labels.detailedMeasurements, font, fontBold),
             pw.SizedBox(height: 8),
 
             ...grouped.entries.expand((
@@ -95,31 +92,31 @@ class ReportExportService {
                         a.pointNumber.compareTo(b.pointNumber),
                   );
               return <pw.Widget>[
-                _partHeader(entry.key),
+                _partHeader(entry.key, font, fontBold),
                 pw.SizedBox(height: 4),
-                _measurementTable(sorted, labels, language),
+                _measurementTable(sorted, labels, language, font, fontBold),
                 pw.SizedBox(height: 16),
               ];
             }),
 
             // ── Legend ─────────────────────────────────────────────────────
             pw.SizedBox(height: 4),
-            _legendRow('FE', labels.fe, PdfColors.blue200),
+            _legendRow('FE', labels.fe, PdfColors.blue200, font, fontBold),
             pw.SizedBox(height: 3),
-            _legendRow('NFE', labels.nfe, PdfColors.orange200),
+            _legendRow('NFE', labels.nfe, PdfColors.orange200, font, fontBold),
             pw.SizedBox(height: 3),
-            _legendRow('ZN', labels.zn, PdfColors.green200),
+            _legendRow('ZN', labels.zn, PdfColors.green200, font, fontBold),
             pw.SizedBox(height: 3),
-            _legendRow('P', labels.putty, PdfColors.red200),
+            _legendRow('P', labels.putty, PdfColors.red200, font, fontBold),
             pw.SizedBox(height: 14),
 
             // ── Comment ────────────────────────────────────────────────────
             if ((report.metadata.comment ?? '').isNotEmpty) ...<pw.Widget>[
-              _sectionHeader('${s.reportCommentField}:'),
+              _sectionHeader('${s.reportCommentField}:', font, fontBold),
               pw.SizedBox(height: 4),
               pw.Text(
                 report.metadata.comment ?? '',
-                style: const pw.TextStyle(fontSize: 11),
+                style: _ts(font, fontBold, 11),
               ),
               pw.SizedBox(height: 12),
             ],
@@ -127,12 +124,14 @@ class ReportExportService {
             // ── Report meta ────────────────────────────────────────────────
             pw.Divider(thickness: 0.5),
             pw.SizedBox(height: 6),
-            _labelValue(labels.reportCreated, _formatDate(report.createdAt)),
-            _labelValue(labels.expert, report.expert),
-            _labelValue(labels.deviceName, report.metadata.deviceName ?? '--'),
+            _labelValue(labels.reportCreated, _formatDate(report.createdAt), font, fontBold),
+            _labelValue(labels.expert, report.expert, font, fontBold),
+            _labelValue(labels.deviceName, report.metadata.deviceName ?? '--', font, fontBold),
             _labelValue(
               labels.serialNumber,
               report.metadata.deviceSerial ?? '--',
+              font,
+              fontBold,
             ),
           ];
         },
@@ -222,6 +221,26 @@ class ReportExportService {
 
   // ─── Private helpers ──────────────────────────────────────────────────────
 
+  // Creates a TextStyle with fonts always explicitly set to avoid null-font
+  // crashes in the pdf library when theme inheritance fails to propagate.
+  static pw.TextStyle _ts(
+    pw.Font font,
+    pw.Font fontBold,
+    double fontSize, {
+    pw.FontWeight fontWeight = pw.FontWeight.normal,
+    PdfColor? color,
+  }) {
+    return pw.TextStyle(
+      fontNormal: font,
+      fontBold: fontBold,
+      fontItalic: font,
+      fontBoldItalic: fontBold,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color,
+    );
+  }
+
   static Map<String, List<ReportMeasurementRecord>> _groupByPart(
     List<ReportMeasurementRecord> measurements,
   ) {
@@ -237,9 +256,14 @@ class ReportExportService {
 
   static pw.Widget _labelValue(
     String label,
-    String value, {
+    String value,
+    pw.Font font,
+    pw.Font fontBold, {
     bool bold = false,
   }) {
+    final pw.TextStyle style = bold
+        ? _ts(font, fontBold, 11, fontWeight: pw.FontWeight.bold)
+        : _ts(font, fontBold, 11);
     return pw.Padding(
       padding: const pw.EdgeInsets.only(bottom: 3),
       child: pw.Row(
@@ -247,34 +271,24 @@ class ReportExportService {
         children: <pw.Widget>[
           pw.SizedBox(
             width: 130,
-            child: pw.Text(
-              '$label:',
-              style: bold
-                  ? pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11)
-                  : const pw.TextStyle(fontSize: 11),
-            ),
+            child: pw.Text('$label:', style: style),
           ),
           pw.Expanded(
-            child: pw.Text(
-              value,
-              style: bold
-                  ? pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11)
-                  : const pw.TextStyle(fontSize: 11),
-            ),
+            child: pw.Text(value, style: style),
           ),
         ],
       ),
     );
   }
 
-  static pw.Widget _sectionHeader(String text) {
+  static pw.Widget _sectionHeader(String text, pw.Font font, pw.Font fontBold) {
     return pw.Text(
       text,
-      style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+      style: _ts(font, fontBold, 13, fontWeight: pw.FontWeight.bold),
     );
   }
 
-  static pw.Widget _partHeader(String name) {
+  static pw.Widget _partHeader(String name, pw.Font font, pw.Font fontBold) {
     return pw.Container(
       width: double.infinity,
       padding: const pw.EdgeInsets.symmetric(vertical: 5, horizontal: 8),
@@ -282,7 +296,7 @@ class ReportExportService {
       child: pw.Text(
         name,
         textAlign: pw.TextAlign.center,
-        style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
+        style: _ts(font, fontBold, 12, fontWeight: pw.FontWeight.bold),
       ),
     );
   }
@@ -291,12 +305,12 @@ class ReportExportService {
     List<ReportMeasurementRecord> records,
     _PdfText labels,
     AppLanguage language,
+    pw.Font font,
+    pw.Font fontBold,
   ) {
-    final pw.TextStyle headerStyle = pw.TextStyle(
-      fontSize: 10,
-      fontWeight: pw.FontWeight.bold,
-    );
-    const pw.TextStyle cellStyle = pw.TextStyle(fontSize: 10);
+    final pw.TextStyle headerStyle =
+        _ts(font, fontBold, 10, fontWeight: pw.FontWeight.bold);
+    final pw.TextStyle cellStyle = _ts(font, fontBold, 10);
 
     return pw.Table(
       border: pw.TableBorder.all(color: PdfColors.grey600, width: 0.5),
@@ -377,6 +391,8 @@ class ReportExportService {
     String badge,
     String description,
     PdfColor color,
+    pw.Font font,
+    pw.Font fontBold,
   ) {
     return pw.Row(
       children: <pw.Widget>[
@@ -390,21 +406,26 @@ class ReportExportService {
           child: pw.Text(
             badge,
             textAlign: pw.TextAlign.center,
-            style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+            style: _ts(font, fontBold, 9, fontWeight: pw.FontWeight.bold),
           ),
         ),
         pw.SizedBox(width: 8),
-        pw.Text(description, style: const pw.TextStyle(fontSize: 10)),
+        pw.Text(description, style: _ts(font, fontBold, 10)),
       ],
     );
   }
 
-  static pw.Widget _buildFooter(pw.Context ctx, AppStrings s) {
+  static pw.Widget _buildFooter(
+    pw.Context ctx,
+    AppStrings s,
+    pw.Font font,
+    pw.Font fontBold,
+  ) {
     return pw.Align(
       alignment: pw.Alignment.centerRight,
       child: pw.Text(
         '${_PdfText(s.language).pageNum} ${ctx.pageNumber}',
-        style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600),
+        style: _ts(font, fontBold, 9, color: PdfColors.grey600),
       ),
     );
   }
@@ -412,30 +433,15 @@ class ReportExportService {
   static String _metalTypeLabel(int flags, AppLanguage language) {
     final bool isFe = (flags & 0x02) == 0x02;
     final bool isNfe = (flags & 0x01) == 0x01;
-    final bool isZn = (flags & 0x08) == 0x08;
-    final bool isPutty = (flags & 0x04) == 0x04;
-
-    if (isPutty) {
-      final String prefix = isFe ? 'FE + ' : (isNfe ? 'NFE + ' : '');
-      return language == AppLanguage.russian
-          ? '$prefix\u0428\u043f\u0430\u0442\u043b\u0435\u0432\u043a\u0430'
-          : '${prefix}Putty';
-    }
-
-    final StringBuffer buf = StringBuffer();
     if (isFe) {
-      buf.write('FE');
-    } else if (isNfe) {
-      buf.write('NFE');
+      return language == AppLanguage.russian ? 'ЧЕРНЫЙ МЕТАЛЛ' : 'FERROUS METAL';
     }
-    if (isPutty) {
-      if (buf.isNotEmpty) buf.write(' + ');
-      buf.write(language == AppLanguage.russian ? 'Шпатлевка' : 'Putty');
-    } else if (isZn) {
-      if (buf.isNotEmpty) buf.write(' + ');
-      buf.write('ZN');
+    if (isNfe) {
+      return language == AppLanguage.russian
+          ? 'ЦВЕТНОЙ МЕТАЛЛ'
+          : 'NON-FERROUS METAL';
     }
-    return buf.isEmpty ? '--' : buf.toString();
+    return '--';
   }
 
   static PdfColor _pdfColorFromHex(String colorHex) {
@@ -463,46 +469,6 @@ class ReportExportService {
   }
 }
 
-class _PdfLabels {
-  const _PdfLabels(this.language);
-
-  final AppLanguage language;
-
-  bool get _isEnglish => language == AppLanguage.english;
-
-  String get report => _isEnglish ? 'REPORT' : 'ОТЧЕТ';
-  String get company => _isEnglish ? 'Company' : 'Компания';
-  String get carData => _isEnglish ? 'Car data' : 'Данные об автомобиле';
-  String get ownerInfo =>
-      _isEnglish ? 'Owner information' : 'Информация о владельце';
-  String get detailedMeasurements =>
-      _isEnglish ? 'Detailed measurements' : 'Подробные измерения';
-  String get brand => _isEnglish ? 'Brand' : 'Марка';
-  String get model => _isEnglish ? 'Model' : 'Модель';
-  String get bodyType => _isEnglish ? 'Body type' : 'Тип кузова';
-  String get color => _isEnglish ? 'Color' : 'Цвет';
-  String get year => _isEnglish ? 'Year' : 'Год';
-  String get mileage => _isEnglish ? 'Mileage' : 'Пробег';
-  String get plate => _isEnglish ? 'Plate' : 'Гос. номер';
-  String get phone => _isEnglish ? 'Phone' : 'Телефон';
-  String get ownerName => _isEnglish ? 'Name' : 'Имя';
-  String get thickness => _isEnglish ? 'Thickness' : 'Толщина';
-  String get unitMkm => _isEnglish ? 'MKM' : 'МКМ';
-  String get metalType => _isEnglish ? 'Metal type' : 'Тип металла';
-  String get notes => _isEnglish ? 'Notes' : 'Примечания';
-  String get reportCreated => _isEnglish ? 'Report created' : 'Отчет создан';
-  String get expert => _isEnglish ? 'Expert' : 'Эксперт';
-  String get deviceName => _isEnglish ? 'Device name' : 'Название устройства';
-  String get serialNumber => _isEnglish ? 'Serial number' : 'Серийный номер';
-  String get fe => _isEnglish ? 'FE (ferrous metal)' : 'FE (черный металл)';
-  String get nfe =>
-      _isEnglish ? 'NFE (non-ferrous metal)' : 'NFE (цветной металл)';
-  String get zn => _isEnglish ? 'ZN (galvanized)' : 'ZN (оцинкованный)';
-  String get putty =>
-      _isEnglish ? 'Putty / filler detected' : 'Обнаружена шпатлевка';
-  String get pageNum => _isEnglish ? 'Page' : 'Страница';
-}
-
 class _PdfText {
   const _PdfText(this.language);
 
@@ -510,67 +476,67 @@ class _PdfText {
 
   bool get _isEnglish => language == AppLanguage.english;
 
-  String get report => _isEnglish ? 'REPORT' : '\u041e\u0422\u0427\u0415\u0422';
+  String get report => _isEnglish ? 'REPORT' : 'ОТЧЕТ';
   String get company => _isEnglish
       ? 'Company'
-      : '\u041a\u043e\u043c\u043f\u0430\u043d\u0438\u044f';
+      : 'Компания';
   String get carData => _isEnglish
       ? 'Car data'
-      : '\u0414\u0430\u043d\u043d\u044b\u0435 \u043e\u0431 \u0430\u0432\u0442\u043e\u043c\u043e\u0431\u0438\u043b\u0435';
+      : 'Данные об автомобиле';
   String get ownerInfo => _isEnglish
       ? 'Owner information'
-      : '\u0418\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u044f \u043e \u0432\u043b\u0430\u0434\u0435\u043b\u044c\u0446\u0435';
+      : 'Информация о владельце';
   String get detailedMeasurements => _isEnglish
       ? 'Detailed measurements'
-      : '\u041f\u043e\u0434\u0440\u043e\u0431\u043d\u044b\u0435 \u0438\u0437\u043c\u0435\u0440\u0435\u043d\u0438\u044f';
-  String get brand => _isEnglish ? 'Brand' : '\u041c\u0430\u0440\u043a\u0430';
+      : 'Подробные измерения';
+  String get brand => _isEnglish ? 'Brand' : 'Марка';
   String get model =>
-      _isEnglish ? 'Model' : '\u041c\u043e\u0434\u0435\u043b\u044c';
+      _isEnglish ? 'Model' : 'Модель';
   String get bodyType => _isEnglish
       ? 'Body type'
-      : '\u0422\u0438\u043f \u043a\u0443\u0437\u043e\u0432\u0430';
-  String get color => _isEnglish ? 'Color' : '\u0426\u0432\u0435\u0442';
-  String get year => _isEnglish ? 'Year' : '\u0413\u043e\u0434';
+      : 'Тип кузова';
+  String get color => _isEnglish ? 'Color' : 'Цвет';
+  String get year => _isEnglish ? 'Year' : 'Год';
   String get mileage =>
-      _isEnglish ? 'Mileage' : '\u041f\u0440\u043e\u0431\u0435\u0433';
+      _isEnglish ? 'Mileage' : 'Пробег';
   String get plate => _isEnglish
       ? 'Plate'
-      : '\u0413\u043e\u0441. \u043d\u043e\u043c\u0435\u0440';
+      : 'Гос. номер';
   String get phone =>
-      _isEnglish ? 'Phone' : '\u0422\u0435\u043b\u0435\u0444\u043e\u043d';
-  String get ownerName => _isEnglish ? 'Name' : '\u0418\u043c\u044f';
+      _isEnglish ? 'Phone' : 'Телефон';
+  String get ownerName => _isEnglish ? 'Name' : 'Имя';
   String get thickness =>
-      _isEnglish ? 'Thickness' : '\u0422\u043e\u043b\u0449\u0438\u043d\u0430';
-  String get unitMkm => _isEnglish ? 'MKM' : '\u041c\u041a\u041c';
+      _isEnglish ? 'Thickness' : 'Толщина';
+  String get unitMkm => _isEnglish ? 'MKM' : 'МКМ';
   String get metalType => _isEnglish
       ? 'Metal type'
-      : '\u0422\u0438\u043f \u043c\u0435\u0442\u0430\u043b\u043b\u0430';
+      : 'Тип металла';
   String get notes => _isEnglish
       ? 'Notes'
-      : '\u041f\u0440\u0438\u043c\u0435\u0447\u0430\u043d\u0438\u044f';
+      : 'Примечания';
   String get reportCreated => _isEnglish
       ? 'Report created'
-      : '\u041e\u0442\u0447\u0435\u0442 \u0441\u043e\u0437\u0434\u0430\u043d';
+      : 'Отчет создан';
   String get expert =>
-      _isEnglish ? 'Expert' : '\u042d\u043a\u0441\u043f\u0435\u0440\u0442';
+      _isEnglish ? 'Expert' : 'Эксперт';
   String get deviceName => _isEnglish
       ? 'Device name'
-      : '\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430';
+      : 'Название устройства';
   String get serialNumber => _isEnglish
       ? 'Serial number'
-      : '\u0421\u0435\u0440\u0438\u0439\u043d\u044b\u0439 \u043d\u043e\u043c\u0435\u0440';
+      : 'Серийный номер';
   String get fe => _isEnglish
       ? 'FE (ferrous metal)'
-      : 'FE (\u0447\u0435\u0440\u043d\u044b\u0439 \u043c\u0435\u0442\u0430\u043b\u043b)';
+      : 'FE (черный металл)';
   String get nfe => _isEnglish
       ? 'NFE (non-ferrous metal)'
-      : 'NFE (\u0446\u0432\u0435\u0442\u043d\u043e\u0439 \u043c\u0435\u0442\u0430\u043b\u043b)';
+      : 'NFE (цветной металл)';
   String get zn => _isEnglish
       ? 'ZN (galvanized)'
-      : 'ZN (\u043e\u0446\u0438\u043d\u043a\u043e\u0432\u0430\u043d\u043d\u044b\u0439)';
+      : 'ZN (оцинкованный)';
   String get putty => _isEnglish
       ? 'Putty / filler detected'
-      : '\u041e\u0431\u043d\u0430\u0440\u0443\u0436\u0435\u043d\u0430 \u0448\u043f\u0430\u0442\u043b\u0435\u0432\u043a\u0430';
+      : 'Обнаружена шпатлевка';
   String get pageNum =>
-      _isEnglish ? 'Page' : '\u0421\u0442\u0440\u0430\u043d\u0438\u0446\u0430';
+      _isEnglish ? 'Page' : 'Страница';
 }

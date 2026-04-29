@@ -333,7 +333,7 @@ class ThicknessGaugeBridge(
         when {
             savedMac != null && discoveredDevices.containsKey(savedMac) -> connectDevice(savedMac)
             discoveredDevices.size == 1 -> connectDevice(discoveredDevices.keys.first())
-            discoveredDevices.isEmpty() -> emitError("device_not_found", "Thickness gauge was not found.")
+            discoveredDevices.isEmpty() -> emitError("device_not_found", "Толщиномер не найден")
             else -> showDeviceChooser()
         }
     }

@@ -45,6 +45,7 @@ flutter:
   assets:
     - assets/data/
     - assets/fonts/
+    - assets/html/
     - assets/icons/
     - assets/pngs/
     - assets/report_schemes/

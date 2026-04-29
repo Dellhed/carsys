@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../app_settings.dart';
 
@@ -25,6 +25,7 @@ class RangeItemData {
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
+    required this.animationSpeed,
     required this.language,
     required this.theme,
     required this.unit,
@@ -35,8 +36,12 @@ class SettingsScreen extends StatefulWidget {
     required this.onUnitChanged,
     required this.onKeepScreenOnWhenConnectedChanged,
     required this.onSoundNotificationsChanged,
+    this.onReportTemplateTap,
     this.onManualTap,
     this.onRangeTap,
+    this.onAnimationSpeedChanged,
+    this.onBuyGaugeTap,
+    this.onThicknessTableTap,
     this.onZincDetectorTap,
     this.onMagneticDetectorTap,
     this.onHintsTap,
@@ -46,6 +51,7 @@ class SettingsScreen extends StatefulWidget {
     this.onDebugTap,
   });
 
+  final int animationSpeed;
   final AppLanguage language;
   final AppThemeVariant theme;
   final AppUnit unit;
@@ -56,8 +62,12 @@ class SettingsScreen extends StatefulWidget {
   final ValueChanged<AppUnit> onUnitChanged;
   final ValueChanged<bool> onKeepScreenOnWhenConnectedChanged;
   final ValueChanged<bool> onSoundNotificationsChanged;
+  final VoidCallback? onReportTemplateTap;
   final VoidCallback? onManualTap;
   final VoidCallback? onRangeTap;
+  final ValueChanged<int>? onAnimationSpeedChanged;
+  final VoidCallback? onBuyGaugeTap;
+  final VoidCallback? onThicknessTableTap;
   final VoidCallback? onZincDetectorTap;
   final VoidCallback? onMagneticDetectorTap;
   final VoidCallback? onHintsTap;
@@ -71,6 +81,57 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  Future<void> _showAnimationSpeedDialog(AppStrings strings) async {
+    int draftValue = widget.animationSpeed.clamp(1, 5);
+    final int? result = await showDialog<int>(
+      context: context,
+      builder: (BuildContext context) {
+        return StatefulBuilder(
+          builder: (BuildContext context, void Function(void Function()) setModalState) {
+            return AlertDialog(
+              title: Text(strings.settingsAnimationSpeed),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    '${draftValue}X',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Slider(
+                    min: 1,
+                    max: 5,
+                    divisions: 4,
+                    value: draftValue.toDouble(),
+                    label: '${draftValue}X',
+                    onChanged: (double value) {
+                      setModalState(() {
+                        draftValue = value.round();
+                      });
+                    },
+                  ),
+                ],
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(strings.cancel),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(draftValue),
+                  child: Text(strings.save),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    if (result != null) {
+      widget.onAnimationSpeedChanged?.call(result);
+    }
+  }
+
   Future<void> _showChoiceSheet({
     required String title,
     required List<String> options,
@@ -120,6 +181,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leftTitle: strings.settingsReportTemplateCard,
               rightTitle: strings.settingsManualCard,
               isDark: isDark,
+              onLeftTap: widget.onReportTemplateTap,
               onRightTap: widget.onManualTap,
             ),
             const SizedBox(height: 8),
@@ -192,6 +254,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 );
               },
+            ),
+            _SettingsValueTile(
+              title: strings.settingsAnimationSpeed,
+              value: '${widget.animationSpeed}X',
+              isDark: isDark,
+              onTap: widget.onAnimationSpeedChanged == null
+                  ? null
+                  : () => _showAnimationSpeedDialog(strings),
+            ),
+            _SettingsArrowTile(
+              title: strings.settingsThicknessTable,
+              isDark: isDark,
+              onTap: widget.onThicknessTableTap,
+            ),
+            _SettingsArrowTile(
+              title: strings.settingsBuyGauge,
+              isDark: isDark,
+              onTap: widget.onBuyGaugeTap,
             ),
             _SettingsValueTile(
               title: strings.settingsRangeLimits,
@@ -882,12 +962,14 @@ class _TopCardsRow extends StatelessWidget {
     required this.leftTitle,
     required this.rightTitle,
     required this.isDark,
+    this.onLeftTap,
     this.onRightTap,
   });
 
   final String leftTitle;
   final String rightTitle;
   final bool isDark;
+  final VoidCallback? onLeftTap;
   final VoidCallback? onRightTap;
 
   @override
@@ -898,6 +980,7 @@ class _TopCardsRow extends StatelessWidget {
           child: _SettingsCard(
             title: leftTitle,
             isDark: isDark,
+            onTap: onLeftTap,
           ),
         ),
         const SizedBox(width: 8),

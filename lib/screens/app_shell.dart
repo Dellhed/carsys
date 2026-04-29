@@ -4,6 +4,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_settings.dart';
 import '../data/report_body_templates.dart';
@@ -22,12 +23,14 @@ import 'settings_tools_screen.dart';
 class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
+    required this.prefs,
     required this.language,
     required this.theme,
     required this.onLanguageChanged,
     required this.onThemeChanged,
   });
 
+  final SharedPreferences prefs;
   final AppLanguage language;
   final AppThemeVariant theme;
   final ValueChanged<AppLanguage> onLanguageChanged;
@@ -38,6 +41,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  static const String _animationSpeedKey = 'report_animation_speed';
   final ThicknessGaugeService _gaugeService = ThicknessGaugeService();
   final AudioPlayer _audioPlayer = AudioPlayer();
   int _currentIndex = 0;
@@ -47,6 +51,7 @@ class _AppShellState extends State<AppShell> {
   final bool _showStatistics = true;
   bool _keepScreenOnWhenConnected = true;
   bool _soundNotifications = true;
+  int _animationSpeed = 3;
   AppUnit _unit = AppUnit.millimeters;
   RangeItemData? _selectedRangeItem;
   late final List<RangeItemData> _rangeItems;
@@ -54,7 +59,9 @@ class _AppShellState extends State<AppShell> {
   List<ReportBrand> _brands = <ReportBrand>[];
   List<CarBodyOption> _bodies = <CarBodyOption>[];
   List<ReportBodyTemplate> _bodyTemplates = <ReportBodyTemplate>[];
-  final List<NamedOption> _companies = <NamedOption>[NamedOption('Expert company')];
+  final List<NamedOption> _companies = <NamedOption>[
+    NamedOption('Expert company'),
+  ];
   final List<NamedOption> _experts = <NamedOption>[NamedOption('Ivan Ivanov')];
   final List<String> _debugLog = <String>[];
   late DeviceSnapshot _deviceSnapshot;
@@ -87,6 +94,7 @@ class _AppShellState extends State<AppShell> {
       company: _companies.first.name,
       expert: _experts.first.name,
     );
+    _animationSpeed = widget.prefs.getInt(_animationSpeedKey) ?? 3;
     _gaugeService.addListener(_handleGaugeChanged);
     unawaited(_loadArchivedReports());
     unawaited(_loadReportCatalog());
@@ -142,7 +150,9 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _loadReportCatalog() async {
-    final ReportCatalog catalog = await ReportCatalogLoader.load(widget.language);
+    final ReportCatalog catalog = await ReportCatalogLoader.load(
+      widget.language,
+    );
     if (!mounted) {
       return;
     }
@@ -178,7 +188,8 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _loadArchivedReports() async {
-    final List<ArchivedReport> stored = await ReportArchiveStorageService.loadReports();
+    final List<ArchivedReport> stored =
+        await ReportArchiveStorageService.loadReports();
     if (!mounted) {
       return;
     }
@@ -205,40 +216,89 @@ class _AppShellState extends State<AppShell> {
     required int microns,
     required int flags,
     required DateTime timestamp,
+    String modeLabel = 'AUTO',
   }) {
     final bool isPutty = (flags & 0x04) == 0x04;
     final bool isZinc = (flags & 0x08) == 0x08;
-    final bool isFe = (flags & 0x02) == 0x02;
-    final bool isNfe = (flags & 0x01) == 0x01;
     final RangeItemData? range = _matchingRangeItem(microns);
-    final Color statusBackgroundColor = range?.color ?? _legacyStatusColor(microns);
+    final Color statusBackgroundColor =
+        range?.color ?? _legacyStatusColor(microns);
     final String statusMessage = range?.message.isNotEmpty == true
         ? range!.message
         : _legacyStatusMessage(strings, microns);
+    final String metalType = _baseMaterialLabel(
+      strings,
+      flags,
+      modeLabel: modeLabel,
+    );
+    final String itemSubtitle = _extendedMaterialLabel(
+      strings,
+      isPutty: isPutty,
+      isZinc: isZinc,
+      fallback: metalType,
+    );
     return MeasurementData(
       microns: microns,
-      metalType: isPutty
-          ? strings.homeMagneticFiller
-          : (isZinc ? strings.homeMetalBlackZinc : strings.homeMetalBlack),
+      metalType: metalType,
       timestamp:
           '${timestamp.hour.toString().padLeft(2, '0')}:${timestamp.minute.toString().padLeft(2, '0')}:${timestamp.second.toString().padLeft(2, '0')}',
       date:
           '${timestamp.day.toString().padLeft(2, '0')}.${timestamp.month.toString().padLeft(2, '0')}.${timestamp.year}',
-      itemTitle: isFe ? 'FE' : (isNfe ? 'NFE' : strings.homeMetalBlack),
-      itemSubtitle: isPutty
-          ? strings.homeMagneticFiller
-          : (isZinc ? strings.homeMetalBlackZinc : strings.homeMetalBlack),
+      itemTitle: _baseMaterialCode(flags, modeLabel: modeLabel),
+      itemSubtitle: itemSubtitle,
       statusMessage: statusMessage,
       statusBackgroundColor: statusBackgroundColor,
       statusForegroundColor: _foregroundForStatusColor(statusBackgroundColor),
     );
   }
 
+  String _baseMaterialCode(int flags, {String modeLabel = 'AUTO'}) {
+    final bool isFe = (flags & 0x02) == 0x02;
+    final bool isNfe = (flags & 0x01) == 0x01;
+    if (isFe || modeLabel == 'FE') {
+      return 'FE';
+    }
+    if (isNfe || modeLabel == 'NFE') {
+      return 'NFE';
+    }
+    return '--';
+  }
+
+  String _baseMaterialLabel(
+    AppStrings strings,
+    int flags, {
+    String modeLabel = 'AUTO',
+  }) {
+    return switch (_baseMaterialCode(flags, modeLabel: modeLabel)) {
+      'FE' => strings.homeMetalBlack,
+      'NFE' => strings.homeMetalColor,
+      _ => strings.homeMetalType,
+    };
+  }
+
+  String _extendedMaterialLabel(
+    AppStrings strings, {
+    required bool isPutty,
+    required bool isZinc,
+    required String fallback,
+  }) {
+    if (isPutty) {
+      return strings.homeMagneticFiller;
+    }
+    if (isZinc) {
+      return strings.homeMetalBlackZinc;
+    }
+    return fallback;
+  }
+
   RangeItemData? _matchingRangeItem(int microns) {
-    final List<RangeItemData> enabledItems = _rangeItems
-        .where((RangeItemData item) => item.enabled)
-        .toList(growable: false)
-      ..sort((RangeItemData a, RangeItemData b) => a.start.compareTo(b.start));
+    final List<RangeItemData> enabledItems =
+        _rangeItems
+            .where((RangeItemData item) => item.enabled)
+            .toList(growable: false)
+          ..sort(
+            (RangeItemData a, RangeItemData b) => a.start.compareTo(b.start),
+          );
     for (final RangeItemData item in enabledItems) {
       if (microns >= item.start && microns <= item.end) {
         return item;
@@ -304,7 +364,8 @@ class _AppShellState extends State<AppShell> {
       ThicknessGaugeConnectionState.connected => HomeScreenState.connected,
       ThicknessGaugeConnectionState.connecting ||
       ThicknessGaugeConnectionState.scanning => HomeScreenState.connecting,
-      ThicknessGaugeConnectionState.disconnected => HomeScreenState.disconnected,
+      ThicknessGaugeConnectionState.disconnected =>
+        HomeScreenState.disconnected,
     };
 
     setState(() {
@@ -322,7 +383,8 @@ class _AppShellState extends State<AppShell> {
       );
 
       if (_gaugeService.lastMeasurementMicrons != null &&
-          _gaugeService.measurementSequence != _lastHandledMeasurementSequence) {
+          _gaugeService.measurementSequence !=
+              _lastHandledMeasurementSequence) {
         hasNewMeasurement = true;
         _lastHandledMeasurementSequence = _gaugeService.measurementSequence;
         _measurements.insert(
@@ -332,6 +394,7 @@ class _AppShellState extends State<AppShell> {
             microns: _gaugeService.lastMeasurementMicrons!,
             flags: _gaugeService.lastMeasurementFlags,
             timestamp: DateTime.now(),
+            modeLabel: _gaugeService.modeLabel,
           ),
         );
       }
@@ -363,9 +426,9 @@ class _AppShellState extends State<AppShell> {
     if (error != null && error.isNotEmpty && error != _lastErrorMessage) {
       _lastErrorMessage = error;
       _appendDebugLog('error=$error');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
     }
     unawaited(_syncKeepScreenOn());
   }
@@ -509,11 +572,9 @@ class _AppShellState extends State<AppShell> {
       orElse: () => _bodies.first,
     );
     setState(() {
-      _draft = _draft.copyWith(
-        brand: brand.name,
-        clearModel: true,
-        clearBody: true,
-      ).copyWith(carBody: defaultBody);
+      _draft = _draft
+          .copyWith(brand: brand.name, clearModel: true, clearBody: true)
+          .copyWith(carBody: defaultBody);
     });
   }
 
@@ -523,10 +584,7 @@ class _AppShellState extends State<AppShell> {
       orElse: () => _bodies.first,
     );
     setState(() {
-      _draft = _draft.copyWith(
-        model: model.name,
-        carBody: defaultBody,
-      );
+      _draft = _draft.copyWith(model: model.name, carBody: defaultBody);
     });
   }
 
@@ -571,8 +629,9 @@ class _AppShellState extends State<AppShell> {
     final String title =
         '${AppStrings.of(widget.language).reportTitle} ${_draft.brand} ${_draft.model}';
     final ReportPartTemplate firstPart = template.parts.first;
-    final String? firstPointId =
-        firstPart.points.isEmpty ? null : firstPart.points.first.id;
+    final String? firstPointId = firstPart.points.isEmpty
+        ? null
+        : firstPart.points.first.id;
     setState(() {
       _activeSession = ActiveReportSession(
         id: reportId,
@@ -602,12 +661,16 @@ class _AppShellState extends State<AppShell> {
       (ReportPartTemplate item) => item.id == partId,
       orElse: () => session.template.parts.first,
     );
-    final ReportPointTemplate? nextPoint = part.points.cast<ReportPointTemplate?>().firstWhere(
-      (ReportPointTemplate? item) => item != null && !session.measurements.any(
-        (ReportMeasurementRecord record) => record.pointId == item.id,
-      ),
-      orElse: () => part.points.isEmpty ? null : part.points.first,
-    );
+    final ReportPointTemplate? nextPoint = part.points
+        .cast<ReportPointTemplate?>()
+        .firstWhere(
+          (ReportPointTemplate? item) =>
+              item != null &&
+              !session.measurements.any(
+                (ReportMeasurementRecord record) => record.pointId == item.id,
+              ),
+          orElse: () => part.points.isEmpty ? null : part.points.first,
+        );
     setState(() {
       _activeSession = session.copyWith(
         selectedPartId: part.id,
@@ -629,13 +692,15 @@ class _AppShellState extends State<AppShell> {
   void _captureSessionMeasurement({String note = ''}) {
     final ActiveReportSession? session = _activeSession;
     final AppStrings strings = AppStrings.of(widget.language);
-    if (session == null || session.selectedPartId == null || session.selectedPointId == null) {
+    if (session == null ||
+        session.selectedPartId == null ||
+        session.selectedPointId == null) {
       return;
     }
     if (_gaugeService.lastMeasurementMicrons == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.homeNoMeasurementsHint)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(strings.homeNoMeasurementsHint)));
       return;
     }
     final ReportPartTemplate part = session.template.parts.firstWhere(
@@ -649,6 +714,7 @@ class _AppShellState extends State<AppShell> {
       microns: _gaugeService.lastMeasurementMicrons!,
       flags: _gaugeService.lastMeasurementFlags,
       timestamp: DateTime.now(),
+      modeLabel: _gaugeService.modeLabel,
     );
     final ReportMeasurementRecord record = ReportMeasurementRecord(
       partId: part.id,
@@ -665,8 +731,9 @@ class _AppShellState extends State<AppShell> {
     );
     final List<ReportMeasurementRecord> updated =
         List<ReportMeasurementRecord>.from(session.measurements);
-    final int existingIndex =
-        updated.indexWhere((ReportMeasurementRecord item) => item.pointId == point.id);
+    final int existingIndex = updated.indexWhere(
+      (ReportMeasurementRecord item) => item.pointId == point.id,
+    );
     if (existingIndex >= 0) {
       updated[existingIndex] = record;
     } else {
@@ -674,8 +741,9 @@ class _AppShellState extends State<AppShell> {
     }
     final List<ReportPointTemplate> remaining = part.points
         .where(
-          (ReportPointTemplate item) =>
-              !updated.any((ReportMeasurementRecord record) => record.pointId == item.id),
+          (ReportPointTemplate item) => !updated.any(
+            (ReportMeasurementRecord record) => record.pointId == item.id,
+          ),
         )
         .toList(growable: false);
     String nextPartId = part.id;
@@ -700,7 +768,9 @@ class _AppShellState extends State<AppShell> {
         selectedPointId: nextPointId,
       );
     });
-    _appendDebugLog('point_saved ${part.id}/${point.id} value=${record.valueMicrons}');
+    _appendDebugLog(
+      'point_saved ${part.id}/${point.id} value=${record.valueMicrons}',
+    );
   }
 
   _SessionSelection? _findNextSessionSelection({
@@ -717,8 +787,9 @@ class _AppShellState extends State<AppShell> {
     }
     for (int index = currentPartIndex + 1; index < parts.length; index++) {
       final ReportPartTemplate candidate = parts[index];
-      final ReportPointTemplate? nextPoint =
-          candidate.points.cast<ReportPointTemplate?>().firstWhere(
+      final ReportPointTemplate? nextPoint = candidate.points
+          .cast<ReportPointTemplate?>()
+          .firstWhere(
             (ReportPointTemplate? item) =>
                 item != null &&
                 !updatedMeasurements.any(
@@ -727,10 +798,7 @@ class _AppShellState extends State<AppShell> {
             orElse: () => null,
           );
       if (nextPoint != null) {
-        return _SessionSelection(
-          partId: candidate.id,
-          pointId: nextPoint.id,
-        );
+        return _SessionSelection(partId: candidate.id, pointId: nextPoint.id);
       }
     }
     return null;
@@ -769,9 +837,9 @@ class _AppShellState extends State<AppShell> {
   Future<void> _captureWithNoteDialog() async {
     final AppStrings strings = AppStrings.of(widget.language);
     if (_gaugeService.lastMeasurementMicrons == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.homeNoMeasurementsHint)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(strings.homeNoMeasurementsHint)));
       return;
     }
     final int microns = _gaugeService.lastMeasurementMicrons!;
@@ -783,9 +851,13 @@ class _AppShellState extends State<AppShell> {
       microns: microns,
       flags: _gaugeService.lastMeasurementFlags,
       timestamp: DateTime.now(),
+      modeLabel: _gaugeService.modeLabel,
     ).statusMessage;
-    final String? note =
-        await _showNoteDialog(valueDisplay, metalLabel, strings);
+    final String? note = await _showNoteDialog(
+      valueDisplay,
+      metalLabel,
+      strings,
+    );
     if (note == null) {
       return;
     }
@@ -816,10 +888,7 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                statusMessage,
-                style: const TextStyle(fontSize: 13),
-              ),
+              Text(statusMessage, style: const TextStyle(fontSize: 13)),
               const SizedBox(height: 14),
               TextField(
                 controller: ctrl,
@@ -871,8 +940,9 @@ class _AppShellState extends State<AppShell> {
 
   void _updateReport(ArchivedReport updated) {
     setState(() {
-      final int index =
-          _reports.indexWhere((ArchivedReport r) => r.id == updated.id);
+      final int index = _reports.indexWhere(
+        (ArchivedReport r) => r.id == updated.id,
+      );
       if (index >= 0) {
         _reports[index] = updated;
         _selectedArchivedReport = updated;
@@ -902,6 +972,104 @@ class _AppShellState extends State<AppShell> {
     await _gaugeService.openUrl('https://car-sys.com/ru/garantia/');
   }
 
+  Future<void> _openBuyGaugeLink() async {
+    await _gaugeService.openUrl('https://car-sys.com/ru/');
+  }
+
+  Future<void> _setAnimationSpeed(int value) async {
+    setState(() {
+      _animationSpeed = value.clamp(1, 5);
+    });
+    await widget.prefs.setInt(_animationSpeedKey, _animationSpeed);
+  }
+
+  Duration get _reportAnimationDuration => switch (_animationSpeed) {
+    1 => const Duration(milliseconds: 320),
+    2 => const Duration(milliseconds: 260),
+    3 => const Duration(milliseconds: 200),
+    4 => const Duration(milliseconds: 160),
+    _ => const Duration(milliseconds: 120),
+  };
+
+  Future<void> _openReportSettingsTools() async {
+    final ReportSettingsEditResult? result = await Navigator.of(context)
+        .push<ReportSettingsEditResult>(
+          MaterialPageRoute<ReportSettingsEditResult>(
+            builder: (BuildContext context) => ReportSettingsToolsScreen(
+              language: widget.language,
+              brands: _brands,
+              companies: _companies,
+              experts: _experts,
+              bodies: _bodies,
+              bodyTemplates: _bodyTemplates,
+            ),
+          ),
+        );
+    if (!mounted || result == null) {
+      return;
+    }
+
+    ReportDraft nextDraft = _draft;
+    if (result.resetSelections) {
+      nextDraft = const ReportDraft();
+    } else {
+      final ReportBrand? selectedBrand = result.brands
+          .cast<ReportBrand?>()
+          .firstWhere(
+            (ReportBrand? item) => item?.name == nextDraft.brand,
+            orElse: () => null,
+          );
+      if (selectedBrand == null) {
+        nextDraft = nextDraft.copyWith(
+          clearBrand: true,
+          clearModel: true,
+          clearBody: true,
+        );
+      } else {
+        final bool hasModel = selectedBrand.models.any(
+          (ReportModel item) => item.name == nextDraft.model,
+        );
+        if (!hasModel) {
+          nextDraft = nextDraft.copyWith(clearModel: true, clearBody: true);
+        }
+      }
+
+      final bool hasCompany = result.companies.any(
+        (NamedOption item) => item.name == nextDraft.company,
+      );
+      if (!hasCompany) {
+        nextDraft = nextDraft.copyWith(
+          company: result.companies.isEmpty
+              ? null
+              : result.companies.first.name,
+          clearCompany: result.companies.isEmpty,
+        );
+      }
+
+      final bool hasExpert = result.experts.any(
+        (NamedOption item) => item.name == nextDraft.expert,
+      );
+      if (!hasExpert) {
+        nextDraft = nextDraft.copyWith(
+          expert: result.experts.isEmpty ? null : result.experts.first.name,
+          clearExpert: result.experts.isEmpty,
+        );
+      }
+    }
+
+    setState(() {
+      _brands = result.brands;
+      _companies
+        ..clear()
+        ..addAll(result.companies);
+      _experts
+        ..clear()
+        ..addAll(result.experts);
+      _draft = nextDraft;
+    });
+    _appendDebugLog('open_report_settings');
+  }
+
   Future<void> _pushSettingsTool(Widget screen, String debugLabel) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (BuildContext context) => screen),
@@ -916,8 +1084,12 @@ class _AppShellState extends State<AppShell> {
   }
 
   String _colorToHex(Color color) {
-    final String rgb =
-        color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase();
+    final String rgb = color
+        .toARGB32()
+        .toRadixString(16)
+        .padLeft(8, '0')
+        .substring(2)
+        .toUpperCase();
     return '#$rgb';
   }
 
@@ -948,10 +1120,12 @@ class _AppShellState extends State<AppShell> {
       return '#';
     }
     for (final ReportPartTemplate part in session.template.parts) {
-      final ReportPointTemplate? point = part.points.cast<ReportPointTemplate?>().firstWhere(
-        (ReportPointTemplate? item) => item?.id == pointId,
-        orElse: () => null,
-      );
+      final ReportPointTemplate? point = part.points
+          .cast<ReportPointTemplate?>()
+          .firstWhere(
+            (ReportPointTemplate? item) => item?.id == pointId,
+            orElse: () => null,
+          );
       if (point != null) {
         return '#${point.number}';
       }
@@ -997,8 +1171,9 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final AppStrings strings = AppStrings.of(widget.language);
-    final MeasurementData? liveMeasurement =
-        _measurements.isEmpty ? null : _measurements.first;
+    final MeasurementData? liveMeasurement = _measurements.isEmpty
+        ? null
+        : _measurements.first;
     final ReportMeasurementRecord? selectedRecord = _activeSession == null
         ? null
         : _selectedSessionRecord(_activeSession!);
@@ -1021,15 +1196,22 @@ class _AppShellState extends State<AppShell> {
             onStartPressed: _startReportMeasurement,
           )
         : ReportMeasurementScreen(
+            animationDuration: _reportAnimationDuration,
             language: widget.language,
             theme: widget.theme,
             session: _activeSession!,
             isConnected: _homeState == HomeScreenState.connected,
-            hasLiveMeasurement: selectedRecord != null || liveMeasurement != null,
+            hasLiveMeasurement:
+                selectedRecord != null || liveMeasurement != null,
             pointLabel: _selectedPointLabel(_activeSession!),
             displayTimeLabel: _formatSessionTime(selectedRecord),
-            liveValueLabel: _formatSessionValue(strings, selectedRecord, liveMeasurement),
-            liveStatusMessage: selectedRecord?.statusMessage ??
+            liveValueLabel: _formatSessionValue(
+              strings,
+              selectedRecord,
+              liveMeasurement,
+            ),
+            liveStatusMessage:
+                selectedRecord?.statusMessage ??
                 liveMeasurement?.statusMessage ??
                 strings.homeNoMeasurements,
             onPartSelected: _selectSessionPart,
@@ -1072,23 +1254,24 @@ class _AppShellState extends State<AppShell> {
       archiveTab,
       _showRangeBoundaries
           ? _selectedRangeItem != null
-              ? RangeEditorFormScreen(
-                  language: widget.language,
-                  data: _selectedRangeItem!,
-                  isCreating: _isCreatingRange,
-                  onBack: _closeRangeEditor,
-                  onSave: _saveRangeItem,
-                  onDelete: _deleteRangeItem,
-                  onSaved: _closeRangeEditor,
-                )
-              : RangeBoundariesListScreen(
-                  language: widget.language,
-                  items: _rangeItems,
-                  onBack: _closeRangeBoundaries,
-                  onAddTap: _openCreateRangeEditor,
-                  onRangeTap: _openRangeEditor,
-                )
+                ? RangeEditorFormScreen(
+                    language: widget.language,
+                    data: _selectedRangeItem!,
+                    isCreating: _isCreatingRange,
+                    onBack: _closeRangeEditor,
+                    onSave: _saveRangeItem,
+                    onDelete: _deleteRangeItem,
+                    onSaved: _closeRangeEditor,
+                  )
+                : RangeBoundariesListScreen(
+                    language: widget.language,
+                    items: _rangeItems,
+                    onBack: _closeRangeBoundaries,
+                    onAddTap: _openCreateRangeEditor,
+                    onRangeTap: _openRangeEditor,
+                  )
           : SettingsScreen(
+              animationSpeed: _animationSpeed,
               language: widget.language,
               theme: widget.theme,
               unit: _unit,
@@ -1112,8 +1295,23 @@ class _AppShellState extends State<AppShell> {
                   _soundNotifications = value;
                 });
               },
+              onAnimationSpeedChanged: (int value) {
+                unawaited(_setAnimationSpeed(value));
+              },
+              onReportTemplateTap: () {
+                unawaited(_openReportSettingsTools());
+              },
               onManualTap: _openManual,
               onRangeTap: _openRangeBoundaries,
+              onBuyGaugeTap: () {
+                unawaited(_openBuyGaugeLink());
+              },
+              onThicknessTableTap: () {
+                _pushSettingsTool(
+                  ThicknessTableScreen(language: widget.language),
+                  'open_thickness_table',
+                );
+              },
               onZincDetectorTap: () {
                 _pushSettingsTool(
                   DetectorSettingsScreen(
@@ -1300,7 +1498,7 @@ class _AssetNavIcon extends StatelessWidget {
           selected
               ? theme.colorScheme.onSurface
               : theme.bottomNavigationBarTheme.unselectedItemColor ??
-                  const Color(0xFFA7B2BE),
+                    const Color(0xFFA7B2BE),
           BlendMode.srcIn,
         ),
       ),
@@ -1326,17 +1524,14 @@ class _MaterialNavIcon extends StatelessWidget {
         color: selected
             ? theme.colorScheme.onSurface
             : theme.bottomNavigationBarTheme.unselectedItemColor ??
-                const Color(0xFFA7B2BE),
+                  const Color(0xFFA7B2BE),
       ),
     );
   }
 }
 
 class _SessionSelection {
-  const _SessionSelection({
-    required this.partId,
-    required this.pointId,
-  });
+  const _SessionSelection({required this.partId, required this.pointId});
 
   final String partId;
   final String pointId;

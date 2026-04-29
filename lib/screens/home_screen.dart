@@ -21,7 +21,6 @@ class HomeScreen extends StatelessWidget {
     this.measurement,
     this.measurements = const <MeasurementData>[],
     this.onConnectPressed,
-    this.onActionPressed,
     this.onDeleteMeasurement,
   });
 
@@ -34,7 +33,6 @@ class HomeScreen extends StatelessWidget {
   final MeasurementData? measurement;
   final List<MeasurementData> measurements;
   final VoidCallback? onConnectPressed;
-  final VoidCallback? onActionPressed;
   final ValueChanged<int>? onDeleteMeasurement;
 
   @override
@@ -151,7 +149,6 @@ class HomeScreen extends StatelessWidget {
                     unitLabel: unitLabel,
                     displayInMillimeters: displayInMillimeters,
                     showStatistics: showStatistics,
-                    onActionPressed: onActionPressed,
                     onDeleteMeasurement: onDeleteMeasurement,
                   ),
                 HomeScreenState.disconnected => _DisconnectedContent(
@@ -469,7 +466,6 @@ class _MeasurementContent extends StatelessWidget {
     required this.unitLabel,
     required this.displayInMillimeters,
     required this.showStatistics,
-    this.onActionPressed,
     this.onDeleteMeasurement,
   });
 
@@ -480,15 +476,11 @@ class _MeasurementContent extends StatelessWidget {
   final String unitLabel;
   final bool displayInMillimeters;
   final bool showStatistics;
-  final VoidCallback? onActionPressed;
   final ValueChanged<int>? onDeleteMeasurement;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Color textColor = theme.colorScheme.onSurface;
-    final Color borderColor =
-        isDark ? const Color(0xFF2D3640) : const Color(0xFFE4E7EC);
 
     return ColoredBox(
       color: theme.colorScheme.surface,
@@ -537,63 +529,6 @@ class _MeasurementContent extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: onActionPressed ?? () {},
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: textColor,
-                      minimumSize: const Size.fromHeight(42),
-                      side: BorderSide(color: borderColor),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        Text(
-                          strings.homeSort,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.expand_less, size: 18),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {},
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: textColor,
-                      minimumSize: const Size.fromHeight(42),
-                      side: BorderSide(color: borderColor),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        Text(
-                          strings.homeAction,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.more_vert, size: 18),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 10),
           Expanded(
             child: measurements.isEmpty
@@ -1072,8 +1007,8 @@ class _SwipeableMeasurementCardState extends State<_SwipeableMeasurementCard> {
                         Container(
                           width: 22,
                           height: 22,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF20E118),
+                          decoration: BoxDecoration(
+                            color: widget.data.statusBackgroundColor,
                             shape: BoxShape.circle,
                           ),
                         ),

@@ -78,6 +78,7 @@ class _MainAppState extends State<MainApp> {
       darkTheme: buildAppTheme(AppThemeVariant.dark),
       themeMode: _theme == AppThemeVariant.dark ? ThemeMode.dark : ThemeMode.light,
       home: AppShell(
+        prefs: widget.prefs,
         language: _language,
         theme: _theme,
         onLanguageChanged: _setLanguage,

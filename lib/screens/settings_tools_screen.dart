@@ -875,6 +875,209 @@ class SupportScreen extends StatelessWidget {
   }
 }
 
+class ThicknessTableScreen extends StatefulWidget {
+  const ThicknessTableScreen({
+    super.key,
+    required this.language,
+  });
+
+  final AppLanguage language;
+
+  @override
+  State<ThicknessTableScreen> createState() => _ThicknessTableScreenState();
+}
+
+class _ThicknessTableScreenState extends State<ThicknessTableScreen> {
+  late Future<List<_ThicknessTableRow>> _rowsFuture;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _rowsFuture = _loadRows();
+  }
+
+  Future<List<_ThicknessTableRow>> _loadRows() async {
+    final String html = await rootBundle.loadString(
+      'assets/html/tolshchina_lkp.html',
+    );
+    final RegExp rowExp = RegExp(
+      r'<tr>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*</tr>',
+      caseSensitive: false,
+      dotAll: true,
+    );
+
+    return rowExp.allMatches(html).map((RegExpMatch match) {
+      return _ThicknessTableRow(
+        brand: _normalizeHtmlCell(match.group(1) ?? ''),
+        model: _normalizeHtmlCell(match.group(2) ?? ''),
+        year: _normalizeHtmlCell(match.group(3) ?? ''),
+        thickness: _normalizeHtmlCell(match.group(4) ?? ''),
+      );
+    }).toList(growable: false);
+  }
+
+  String _normalizeHtmlCell(String input) {
+    return input
+        .replaceAll(RegExp(r'<[^>]+>'), ' ')
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&ndash;', '-')
+        .replaceAll('&mdash;', '-')
+        .replaceAll('&micro;', '\u00B5')
+        .replaceAll('&mu;', '\u00B5')
+        .replaceAll('&plusmn;', '\u00B1')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isRussian = widget.language == AppLanguage.russian;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_l(widget.language, 'Таблица толщин', 'Thickness table')),
+      ),
+      body: FutureBuilder<List<_ThicknessTableRow>>(
+        future: _rowsFuture,
+        builder: (
+          BuildContext context,
+          AsyncSnapshot<List<_ThicknessTableRow>> snapshot,
+        ) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final List<_ThicknessTableRow> rows =
+              snapshot.data ?? const <_ThicknessTableRow>[];
+          final String query = _query.trim().toLowerCase();
+          final List<_ThicknessTableRow> filtered = query.isEmpty
+              ? rows
+              : rows.where((_ThicknessTableRow row) {
+                  return '${row.brand} ${row.model} ${row.year} ${row.thickness}'
+                      .toLowerCase()
+                      .contains(query);
+                }).toList(growable: false);
+
+          return Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                child: TextField(
+                  onChanged: (String value) {
+                    setState(() {
+                      _query = value;
+                    });
+                  },
+                  decoration: InputDecoration(
+                    hintText: _l(
+                      widget.language,
+                      'Поиск по марке или модели',
+                      'Search by brand or model',
+                    ),
+                    prefixIcon: const Icon(Icons.search),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    isRussian
+                        ? 'Записей: ${filtered.length}'
+                        : 'Entries: ${filtered.length}',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: filtered.isEmpty
+                    ? Center(
+                        child: Text(
+                          _l(
+                            widget.language,
+                            'Ничего не найдено',
+                            'Nothing found',
+                          ),
+                        ),
+                      )
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        scrollDirection: Axis.horizontal,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minWidth: MediaQuery.of(context).size.width - 32,
+                          ),
+                          child: SingleChildScrollView(
+                            child: DataTable(
+                              columns: <DataColumn>[
+                                DataColumn(
+                                  label: Text(
+                                    _l(widget.language, 'Марка', 'Brand'),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    _l(widget.language, 'Модель', 'Model'),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(_l(widget.language, 'Год', 'Year')),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    _l(
+                                      widget.language,
+                                      'Толщина, мкм',
+                                      'Thickness, \u00B5m',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              rows: filtered.map((_ThicknessTableRow row) {
+                                return DataRow(
+                                  cells: <DataCell>[
+                                    DataCell(Text(row.brand)),
+                                    DataCell(Text(row.model)),
+                                    DataCell(Text(row.year)),
+                                    DataCell(Text(row.thickness)),
+                                  ],
+                                );
+                              }).toList(growable: false),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ThicknessTableRow {
+  const _ThicknessTableRow({
+    required this.brand,
+    required this.model,
+    required this.year,
+    required this.thickness,
+  });
+
+  final String brand;
+  final String model;
+  final String year;
+  final String thickness;
+}
+
 class DebugInfoScreen extends StatefulWidget {
   const DebugInfoScreen({
     super.key,
