@@ -54,7 +54,7 @@ class HomeScreen extends StatelessWidget {
     };
 
     final String unitText = switch (state) {
-      HomeScreenState.disconnected => strings.homeUnitMkm,
+      HomeScreenState.disconnected => unitLabel,
       HomeScreenState.connecting || HomeScreenState.connected => unitLabel,
     };
 
@@ -176,9 +176,13 @@ class MeasurementData {
     required this.statusMessage,
     required this.statusBackgroundColor,
     required this.statusForegroundColor,
+    this.flags = 0,
+    this.modeLabel = 'AUTO',
   });
 
   final int microns;
+  final int flags;
+  final String modeLabel;
   final String metalType;
   final String timestamp;
   final String date;
@@ -187,6 +191,34 @@ class MeasurementData {
   final String statusMessage;
   final Color statusBackgroundColor;
   final Color statusForegroundColor;
+
+  MeasurementData copyWith({
+    int? microns,
+    int? flags,
+    String? modeLabel,
+    String? metalType,
+    String? timestamp,
+    String? date,
+    String? itemTitle,
+    String? itemSubtitle,
+    String? statusMessage,
+    Color? statusBackgroundColor,
+    Color? statusForegroundColor,
+  }) {
+    return MeasurementData(
+      microns: microns ?? this.microns,
+      flags: flags ?? this.flags,
+      modeLabel: modeLabel ?? this.modeLabel,
+      metalType: metalType ?? this.metalType,
+      timestamp: timestamp ?? this.timestamp,
+      date: date ?? this.date,
+      itemTitle: itemTitle ?? this.itemTitle,
+      itemSubtitle: itemSubtitle ?? this.itemSubtitle,
+      statusMessage: statusMessage ?? this.statusMessage,
+      statusBackgroundColor: statusBackgroundColor ?? this.statusBackgroundColor,
+      statusForegroundColor: statusForegroundColor ?? this.statusForegroundColor,
+    );
+  }
 
   double get micronsValue => microns.toDouble();
 

@@ -33,9 +33,21 @@ class CarBodyOption {
 }
 
 class NamedOption {
-  const NamedOption(this.name);
+  const NamedOption(this.name, {this.imagePath});
 
   final String name;
+  final String? imagePath;
+
+  NamedOption copyWith({
+    String? name,
+    String? imagePath,
+    bool clearImagePath = false,
+  }) {
+    return NamedOption(
+      name ?? this.name,
+      imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
+    );
+  }
 }
 
 class ReportDraft {
@@ -304,6 +316,8 @@ class ArchivedReport {
     required this.metadata,
     required this.template,
     required this.measurements,
+    this.companyLogoPath,
+    this.expertPhotoPath,
   });
 
   final int id;
@@ -313,6 +327,8 @@ class ArchivedReport {
   final String carBody;
   final String company;
   final String expert;
+  final String? companyLogoPath;
+  final String? expertPhotoPath;
   final DateTime createdAt;
   final ReportMetadata metadata;
   final ReportBodyTemplate template;
@@ -330,6 +346,8 @@ class ArchivedReport {
     String? title,
     ReportMetadata? metadata,
     List<ReportMeasurementRecord>? measurements,
+    String? companyLogoPath,
+    String? expertPhotoPath,
   }) {
     return ArchivedReport(
       id: id,
@@ -339,6 +357,8 @@ class ArchivedReport {
       carBody: carBody,
       company: company,
       expert: expert,
+      companyLogoPath: companyLogoPath ?? this.companyLogoPath,
+      expertPhotoPath: expertPhotoPath ?? this.expertPhotoPath,
       createdAt: createdAt,
       metadata: metadata ?? this.metadata,
       template: template,

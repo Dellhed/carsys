@@ -106,6 +106,15 @@ class AppStrings {
   String get add => isEnglish ? 'ADD' : 'ДОБАВИТЬ';
   String get cancel => isEnglish ? 'CANCEL' : 'ОТМЕНА';
   String get ok => 'OK';
+  String get gaugeNotFound => isEnglish
+      ? 'Thickness gauge not found'
+      : '\u0442\u043e\u043b\u0449\u0438\u043d\u043e\u043c\u0435\u0440 \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d';
+  String get permissionsRequiredTitle =>
+      isEnglish ? 'Permissions required' : 'Нужны разрешения';
+  String get permissionsRequiredMessage => isEnglish
+      ? 'Allow Bluetooth and location permissions to connect the thickness gauge.'
+      : 'Разрешите доступ к Bluetooth и геолокации, чтобы подключить толщиномер.';
+  String get openSettings => isEnglish ? 'OPEN SETTINGS' : 'ОТКРЫТЬ НАСТРОЙКИ';
   String get chooseColor => isEnglish ? 'Choose color' : 'Выбрать цвет';
 
   String get archiveTitle => isEnglish ? 'REPORT ARCHIVE' : 'АРХИВ ОТЧЕТОВ';

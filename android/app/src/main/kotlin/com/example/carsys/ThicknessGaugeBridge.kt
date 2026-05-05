@@ -1,6 +1,7 @@
 package com.example.carsys
 
 import android.Manifest
+import android.app.Activity
 import android.app.AlertDialog
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -26,6 +27,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.util.Locale
 
 class ThicknessGaugeBridge(
@@ -42,10 +44,12 @@ class ThicknessGaugeBridge(
     private var pendingAction: (() -> Unit)? = null
     private var scanTimeoutRunnable: Runnable? = null
     private var probeRunnable: Runnable? = null
+    private var reconnectRunnable: Runnable? = null
     private var chooserDialog: AlertDialog? = null
     private var activeMac: String? = null
     private val discoveredDevices = linkedMapOf<String, BluetoothDevice>()
 
+    private var userWantsConnection = false
     private var hardwareConnected = false
     private var softwareConnected = false
     private var serialNumber = ""
@@ -90,6 +94,7 @@ class ThicknessGaugeBridge(
     private var calibrationNfeDisplays = IntArray(10)
     private var calibrationPendingResult: MethodChannel.Result? = null
     private var calibrationPendingType: String? = null
+    private var imagePickPendingResult: MethodChannel.Result? = null
     private val pendingReads = mutableMapOf<Int, MutableList<PendingRead>>()
 
     init {
@@ -105,7 +110,7 @@ class ThicknessGaugeBridge(
             }
 
             "disconnect" -> {
-                disconnect()
+                disconnect(userInitiated = true)
                 result.success(null)
             }
 
@@ -128,6 +133,21 @@ class ThicknessGaugeBridge(
                     }
                 }
             }
+
+            "openAppSettings" -> {
+                try {
+                    val intent = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:${activity.packageName}"),
+                    )
+                    activity.startActivity(intent)
+                    result.success(null)
+                } catch (error: Throwable) {
+                    result.error("open_settings_failed", error.message, null)
+                }
+            }
+
+            "pickImageFromGallery" -> pickImageFromGallery(result)
 
             "getAppInfo" -> result.success(buildAppInfoMap())
             "readDeviceInfo" -> awaitCommand(CMD_DEV_INFO, result, ::buildDeviceInfoMap) {
@@ -192,7 +212,37 @@ class ThicknessGaugeBridge(
         return true
     }
 
+    fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?,
+    ): Boolean {
+        if (requestCode != REQUEST_IMAGE_PICK_CODE) {
+            return false
+        }
+        val result = imagePickPendingResult ?: return true
+        imagePickPendingResult = null
+        if (resultCode != Activity.RESULT_OK) {
+            result.success(null)
+            return true
+        }
+        val uri = data?.data
+        if (uri == null) {
+            result.success(null)
+            return true
+        }
+        try {
+            result.success(copyPickedImage(uri))
+        } catch (error: Throwable) {
+            result.error("pick_image_failed", error.message, null)
+        }
+        return true
+    }
+
     fun dispose() {
+        imagePickPendingResult?.success(null)
+        imagePickPendingResult = null
+        stopReconnect()
         stopProbe()
         stopScan()
         chooserDialog?.dismiss()
@@ -201,7 +251,52 @@ class ThicknessGaugeBridge(
         methodChannel.setMethodCallHandler(null)
     }
 
+    private fun pickImageFromGallery(result: MethodChannel.Result) {
+        if (imagePickPendingResult != null) {
+            result.error("pick_image_in_progress", "Image picker is already open.", null)
+            return
+        }
+        imagePickPendingResult = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        try {
+            activity.startActivityForResult(intent, REQUEST_IMAGE_PICK_CODE)
+        } catch (error: Throwable) {
+            imagePickPendingResult = null
+            result.error("pick_image_failed", error.message, null)
+        }
+    }
+
+    private fun copyPickedImage(uri: Uri): String {
+        try {
+            activity.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        } catch (_: Throwable) {
+        }
+        val imageDir = File(activity.filesDir, "picked_images").also { dir ->
+            if (!dir.exists()) {
+                dir.mkdirs()
+            }
+        }
+        val file = File(imageDir, "image_${System.currentTimeMillis()}.jpg")
+        activity.contentResolver.openInputStream(uri).use { input ->
+            requireNotNull(input) { "Unable to open selected image." }
+            file.outputStream().use { output ->
+                input.copyTo(output)
+            }
+        }
+        return file.absolutePath
+    }
+
     private fun connect() {
+        userWantsConnection = true
+        stopReconnect()
         if (isConnected()) {
             emit(buildStateEvent("connected"))
             return
@@ -221,7 +316,11 @@ class ThicknessGaugeBridge(
         startScan()
     }
 
-    private fun disconnect() {
+    private fun disconnect(userInitiated: Boolean = false) {
+        if (userInitiated) {
+            userWantsConnection = false
+            stopReconnect()
+        }
         stopProbe()
         stopScan()
         activeMac?.let { mac ->
@@ -232,6 +331,25 @@ class ThicknessGaugeBridge(
         }
         resetConnectionState(clearMeasurement = false)
         emit(buildStateEvent("disconnected", stateOverride = "disconnected"))
+    }
+
+    private fun scheduleReconnect() {
+        if (!userWantsConnection || reconnectRunnable != null) {
+            return
+        }
+        reconnectRunnable = Runnable {
+            reconnectRunnable = null
+            if (userWantsConnection && !isConnected()) {
+                connect()
+            }
+        }.also { runnable ->
+            mainHandler.postDelayed(runnable, RECONNECT_DELAY_MS)
+        }
+    }
+
+    private fun stopReconnect() {
+        reconnectRunnable?.let(mainHandler::removeCallbacks)
+        reconnectRunnable = null
     }
 
     private fun initializeManager(): Boolean {
@@ -867,6 +985,8 @@ class ThicknessGaugeBridge(
         }
 
         override fun onInvalidDevice(mac: String) {
+            userWantsConnection = false
+            stopReconnect()
             resetConnectionState(clearMeasurement = false)
             emitError("invalid_device", "The selected device is not supported.")
             try {
@@ -890,6 +1010,7 @@ class ThicknessGaugeBridge(
                     extra = mapOf("disconnectStatus" to status),
                 ),
             )
+            scheduleReconnect()
         }
 
         override fun onSerialReadData(data: ByteArray) {
@@ -905,8 +1026,10 @@ class ThicknessGaugeBridge(
 
     private companion object {
         const val REQUEST_BLUETOOTH_CODE = 4011
+        const val REQUEST_IMAGE_PICK_CODE = 4012
         const val SCAN_TIMEOUT_MS = 3_000L
         const val CONNECT_TIMEOUT_MS = 10_000L
+        const val RECONNECT_DELAY_MS = 1_000L
         const val PROBE_INTERVAL_MS = 250L
         const val COMMAND_TIMEOUT_MS = 2_500L
         const val REPORT_LEN = 16

@@ -50,6 +50,8 @@ class ReportArchiveStorageService {
       'carBody': report.carBody,
       'company': report.company,
       'expert': report.expert,
+      'companyLogoPath': report.companyLogoPath,
+      'expertPhotoPath': report.expertPhotoPath,
       'createdAt': report.createdAt.toIso8601String(),
       'metadata': _metadataToJson(report.metadata),
       'template': _templateToJson(report.template),
@@ -68,6 +70,8 @@ class ReportArchiveStorageService {
       carBody: json['carBody'] as String? ?? '',
       company: json['company'] as String? ?? '',
       expert: json['expert'] as String? ?? '',
+      companyLogoPath: json['companyLogoPath'] as String?,
+      expertPhotoPath: json['expertPhotoPath'] as String?,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
       metadata: _metadataFromJson(json['metadata'] as Map<String, dynamic>?),

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -73,10 +75,20 @@ class _ReportSettingsToolsScreenState extends State<ReportSettingsToolsScreen> {
         )
         .toList(growable: true);
     _companies = widget.companies
-        .map((NamedOption option) => NamedOption(option.name))
+        .map(
+          (NamedOption option) => NamedOption(
+            option.name,
+            imagePath: option.imagePath,
+          ),
+        )
         .toList(growable: true);
     _experts = widget.experts
-        .map((NamedOption option) => NamedOption(option.name))
+        .map(
+          (NamedOption option) => NamedOption(
+            option.name,
+            imagePath: option.imagePath,
+          ),
+        )
         .toList(growable: true);
   }
 
@@ -176,6 +188,25 @@ class _ReportSettingsToolsScreenState extends State<ReportSettingsToolsScreen> {
     });
   }
 
+  void _updateNamedItemImagePath(
+    List<NamedOption> items,
+    NamedOption option,
+    String? imagePath,
+  ) {
+    final int index = items.indexWhere(
+      (NamedOption item) => item.name == option.name,
+    );
+    if (index < 0) {
+      return;
+    }
+    setState(() {
+      items[index] = items[index].copyWith(
+        imagePath: imagePath,
+        clearImagePath: imagePath == null,
+      );
+    });
+  }
+
   void _saveAndClose() {
     Navigator.of(context).pop(
       ReportSettingsEditResult(
@@ -191,80 +222,126 @@ class _ReportSettingsToolsScreenState extends State<ReportSettingsToolsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_l(widget.language, 'Настройки отчета', 'Report settings')),
-        actions: <Widget>[
-          IconButton(
-            onPressed: _saveAndClose,
-            icon: const Icon(Icons.check),
-          ),
-        ],
+        centerTitle: true,
+        leading: IconButton(
+          onPressed: _saveAndClose,
+          icon: const Icon(Icons.arrow_back),
+        ),
+        title: Text(_l(widget.language, 'Настройка отчетов', 'Report settings')),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(8, 2, 8, 16),
         children: <Widget>[
-          _SettingsSectionHeader(
-            title: _l(widget.language, 'Марки и модели', 'Brands and models'),
-            actionLabel: _l(widget.language, 'Добавить марку', 'Add brand'),
-            onAction: _addBrand,
+          _ReportSettingsMenuSection(
+            title: _l(widget.language, 'Настройка автомобилей', 'Vehicle setup'),
           ),
-          const SizedBox(height: 8),
-          for (final ReportBrand brand in _brands)
-            _BrandCard(
-              language: widget.language,
-              brand: brand,
-              bodyNames: {
-                for (final CarBodyOption body in widget.bodies) body.id: body.name,
-              },
-              onAddModel: () => _addModel(brand),
-              onRemoveBrand: () => _removeBrand(brand),
-              onRemoveModel: (ReportModel model) => _removeModel(brand, model),
-            ),
-          const SizedBox(height: 18),
-          _SettingsSectionHeader(
-            title: _l(widget.language, 'Компании', 'Companies'),
-            actionLabel: _l(widget.language, 'Добавить', 'Add'),
-            onAction: () => _addNamedItem(
-              _companies,
-              title: _l(widget.language, 'Новая компания', 'New company'),
-              label: _l(widget.language, 'Название компании', 'Company name'),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _NamedOptionCardList(
-            language: widget.language,
-            items: _companies,
-            emptyLabel: _l(widget.language, 'Компаний пока нет', 'No companies yet'),
-            onRemove: (NamedOption item) => _removeNamedItem(_companies, item),
-          ),
-          const SizedBox(height: 18),
-          _SettingsSectionHeader(
-            title: _l(widget.language, 'Эксперты', 'Experts'),
-            actionLabel: _l(widget.language, 'Добавить', 'Add'),
-            onAction: () => _addNamedItem(
-              _experts,
-              title: _l(widget.language, 'Новый эксперт', 'New expert'),
-              label: _l(widget.language, 'Имя эксперта', 'Expert name'),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _NamedOptionCardList(
-            language: widget.language,
-            items: _experts,
-            emptyLabel: _l(widget.language, 'Экспертов пока нет', 'No experts yet'),
-            onRemove: (NamedOption item) => _removeNamedItem(_experts, item),
-          ),
-          const SizedBox(height: 18),
-          _ActionCard(
-            title: _l(widget.language, 'Точки замера', 'Measurement points'),
-            subtitle: _l(
-              widget.language,
-              'Просмотр схем кузова и количества точек по каждой детали.',
-              'Preview body schemes and point counts for each part.',
-            ),
+          _ReportSettingsMenuTile(
+            title: _l(widget.language, 'Марки автомобилей', 'Vehicle brands'),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (BuildContext context) => MeasurementPointsPreviewScreen(
+                  builder: (BuildContext context) => _ReportBrandsScreen(
+                    language: widget.language,
+                    brands: _brands,
+                    bodies: widget.bodies,
+                    onAddBrand: _addBrand,
+                    onAddModel: _addModel,
+                    onRemoveBrand: _removeBrand,
+                    onRemoveModel: _removeModel,
+                  ),
+                ),
+              );
+            },
+          ),
+          _ReportSettingsMenuTile(
+            title: _l(widget.language, 'Модели автомобилей', 'Vehicle models'),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (BuildContext context) => _ReportModelsScreen(
+                    language: widget.language,
+                    brands: _brands,
+                    bodies: widget.bodies,
+                    onAddModel: _addModel,
+                    onRemoveModel: _removeModel,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 6),
+          _ReportSettingsMenuSection(
+            title: _l(widget.language, 'Настройки экспертов', 'Expert settings'),
+          ),
+          _ReportSettingsMenuTile(
+            title: _l(widget.language, 'Компании', 'Companies'),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (BuildContext context) => _NamedOptionsScreen(
+                    language: widget.language,
+                    title: _l(widget.language, 'Компании', 'Companies'),
+                    imageLabel: _l(widget.language, 'Логотип', 'Logo'),
+                    items: _companies,
+                    emptyLabel: _l(
+                      widget.language,
+                      'Компаний пока нет',
+                      'No companies yet',
+                    ),
+                    onAdd: () => _addNamedItem(
+                      _companies,
+                      title: _l(widget.language, 'Новая компания', 'New company'),
+                      label: _l(
+                        widget.language,
+                        'Название компании',
+                        'Company name',
+                      ),
+                    ),
+                    onRemove: (NamedOption item) =>
+                        _removeNamedItem(_companies, item),
+                    onImagePathChanged: (NamedOption item, String? path) =>
+                        _updateNamedItemImagePath(_companies, item, path),
+                  ),
+                ),
+              );
+            },
+          ),
+          _ReportSettingsMenuTile(
+            title: _l(widget.language, 'Эксперты', 'Experts'),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (BuildContext context) => _NamedOptionsScreen(
+                    language: widget.language,
+                    title: _l(widget.language, 'Эксперты', 'Experts'),
+                    imageLabel: _l(widget.language, 'Фото эксперта', 'Expert photo'),
+                    items: _experts,
+                    emptyLabel: _l(
+                      widget.language,
+                      'Экспертов пока нет',
+                      'No experts yet',
+                    ),
+                    onAdd: () => _addNamedItem(
+                      _experts,
+                      title: _l(widget.language, 'Новый эксперт', 'New expert'),
+                      label: _l(widget.language, 'Имя эксперта', 'Expert name'),
+                    ),
+                    onRemove: (NamedOption item) =>
+                        _removeNamedItem(_experts, item),
+                    onImagePathChanged: (NamedOption item, String? path) =>
+                        _updateNamedItemImagePath(_experts, item, path),
+                  ),
+                ),
+              );
+            },
+          ),
+          _ReportSettingsMenuTile(
+            title: _l(widget.language, 'Точки измерения', 'Measurement points'),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (BuildContext context) =>
+                      MeasurementPointsPreviewScreen(
                     language: widget.language,
                     bodies: widget.bodies,
                     bodyTemplates: widget.bodyTemplates,
@@ -273,23 +350,395 @@ class _ReportSettingsToolsScreenState extends State<ReportSettingsToolsScreen> {
               );
             },
           ),
-          const SizedBox(height: 12),
-          SwitchListTile.adaptive(
-            value: _resetSelections,
-            onChanged: (bool value) {
-              setState(() {
-                _resetSelections = value;
-              });
-            },
-            title: Text(_l(widget.language, 'Сбросить текущий выбор отчета', 'Reset current report selections')),
-            subtitle: Text(_l(
-              widget.language,
-              'Очистит выбранные марку, модель, кузов, компанию и эксперта после сохранения.',
-              'Clears selected brand, model, body, company and expert after saving.',
-            )),
-            contentPadding: EdgeInsets.zero,
+        ],
+      ),
+    );
+  }
+}
+
+class _ReportSettingsMenuSection extends StatelessWidget {
+  const _ReportSettingsMenuSection({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(
+        title,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.titleMedium?.copyWith(
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
+        ),
+      ),
+    );
+  }
+}
+
+class _ReportSettingsMenuTile extends StatelessWidget {
+  const _ReportSettingsMenuTile({
+    required this.title,
+    required this.onTap,
+  });
+
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final Color borderColor = theme.colorScheme.onSurface.withValues(
+      alpha: theme.brightness == Brightness.dark ? 0.88 : 0.28,
+    );
+    final Color textColor = theme.colorScheme.onSurface.withValues(alpha: 0.78);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 57),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: borderColor, width: 1),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: textColor,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right,
+                  color: textColor,
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReportBrandsScreen extends StatefulWidget {
+  const _ReportBrandsScreen({
+    required this.language,
+    required this.brands,
+    required this.bodies,
+    required this.onAddBrand,
+    required this.onAddModel,
+    required this.onRemoveBrand,
+    required this.onRemoveModel,
+  });
+
+  final AppLanguage language;
+  final List<ReportBrand> brands;
+  final List<CarBodyOption> bodies;
+  final Future<void> Function() onAddBrand;
+  final Future<void> Function(ReportBrand brand) onAddModel;
+  final ValueChanged<ReportBrand> onRemoveBrand;
+  final void Function(ReportBrand brand, ReportModel model) onRemoveModel;
+
+  @override
+  State<_ReportBrandsScreen> createState() => _ReportBrandsScreenState();
+}
+
+class _ReportBrandsScreenState extends State<_ReportBrandsScreen> {
+  Future<void> _addBrand() async {
+    await widget.onAddBrand();
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _addModel(ReportBrand brand) async {
+    await widget.onAddModel(brand);
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _removeBrand(ReportBrand brand) {
+    widget.onRemoveBrand(brand);
+    setState(() {});
+  }
+
+  void _removeModel(ReportBrand brand, ReportModel model) {
+    widget.onRemoveModel(brand, model);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Map<String, String> bodyNames = <String, String>{
+      for (final CarBodyOption body in widget.bodies) body.id: body.name,
+    };
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_l(widget.language, 'Марки автомобилей', 'Vehicle brands')),
+        actions: <Widget>[
+          IconButton(
+            onPressed: _addBrand,
+            icon: const Icon(Icons.add),
           ),
         ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: <Widget>[
+          for (final ReportBrand brand in widget.brands)
+            _BrandCard(
+              language: widget.language,
+              brand: brand,
+              bodyNames: bodyNames,
+              onAddModel: () => _addModel(brand),
+              onRemoveBrand: () => _removeBrand(brand),
+              onRemoveModel: (ReportModel model) => _removeModel(brand, model),
+            ),
+          if (widget.brands.isEmpty)
+            _EmptySettingsCard(
+              text: _l(widget.language, 'Марок пока нет', 'No brands yet'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReportModelsScreen extends StatefulWidget {
+  const _ReportModelsScreen({
+    required this.language,
+    required this.brands,
+    required this.bodies,
+    required this.onAddModel,
+    required this.onRemoveModel,
+  });
+
+  final AppLanguage language;
+  final List<ReportBrand> brands;
+  final List<CarBodyOption> bodies;
+  final Future<void> Function(ReportBrand brand) onAddModel;
+  final void Function(ReportBrand brand, ReportModel model) onRemoveModel;
+
+  @override
+  State<_ReportModelsScreen> createState() => _ReportModelsScreenState();
+}
+
+class _ReportModelsScreenState extends State<_ReportModelsScreen> {
+  Future<void> _addModel(ReportBrand brand) async {
+    await widget.onAddModel(brand);
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _removeModel(ReportBrand brand, ReportModel model) {
+    widget.onRemoveModel(brand, model);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Map<String, String> bodyNames = <String, String>{
+      for (final CarBodyOption body in widget.bodies) body.id: body.name,
+    };
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_l(widget.language, 'Модели автомобилей', 'Vehicle models')),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: <Widget>[
+          for (final ReportBrand brand in widget.brands)
+            Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ExpansionTile(
+                title: Text(brand.name),
+                subtitle: Text(
+                  _l(
+                    widget.language,
+                    'Моделей: ${brand.models.length}',
+                    'Models: ${brand.models.length}',
+                  ),
+                ),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                children: <Widget>[
+                  for (final ReportModel model in brand.models)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(model.name),
+                      subtitle:
+                          Text(bodyNames[model.defaultBodyId] ?? model.defaultBodyId),
+                      trailing: IconButton(
+                        onPressed: () => _removeModel(brand, model),
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                    ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _addModel(brand),
+                      icon: const Icon(Icons.add),
+                      label: Text(
+                        _l(widget.language, 'Добавить модель', 'Add model'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (widget.brands.isEmpty)
+            _EmptySettingsCard(
+              text: _l(
+                widget.language,
+                'Сначала добавьте марку автомобиля',
+                'Add a vehicle brand first',
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NamedOptionsScreen extends StatefulWidget {
+  const _NamedOptionsScreen({
+    required this.language,
+    required this.title,
+    required this.imageLabel,
+    required this.items,
+    required this.emptyLabel,
+    required this.onAdd,
+    required this.onRemove,
+    required this.onImagePathChanged,
+  });
+
+  final AppLanguage language;
+  final String title;
+  final String imageLabel;
+  final List<NamedOption> items;
+  final String emptyLabel;
+  final Future<void> Function() onAdd;
+  final ValueChanged<NamedOption> onRemove;
+  final void Function(NamedOption item, String? imagePath) onImagePathChanged;
+
+  @override
+  State<_NamedOptionsScreen> createState() => _NamedOptionsScreenState();
+}
+
+class _NamedOptionsScreenState extends State<_NamedOptionsScreen> {
+  Future<void> _add() async {
+    await widget.onAdd();
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _remove(NamedOption item) {
+    widget.onRemove(item);
+    setState(() {});
+  }
+
+  Future<void> _editImagePath(NamedOption item) async {
+    if (item.imagePath != null && item.imagePath!.isNotEmpty) {
+      final bool? shouldRemove = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: Text(widget.imageLabel),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(_l(widget.language, 'Выбрать из галереи', 'Choose from gallery')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(_l(widget.language, 'Удалить фото', 'Remove photo')),
+              ),
+            ],
+          );
+        },
+      );
+      if (shouldRemove == null) {
+        return;
+      }
+      if (shouldRemove) {
+        widget.onImagePathChanged(item, null);
+        if (mounted) {
+          setState(() {});
+        }
+        return;
+      }
+    }
+
+    final String? path = await ThicknessGaugeService.pickImageFromGallery();
+    if (path == null || path.isEmpty) {
+      return;
+    }
+    widget.onImagePathChanged(item, path);
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: <Widget>[
+          IconButton(
+            onPressed: _add,
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: <Widget>[
+          _NamedOptionCardList(
+            language: widget.language,
+            imageLabel: widget.imageLabel,
+            items: widget.items,
+            emptyLabel: widget.emptyLabel,
+            onRemove: _remove,
+            onEditImagePath: _editImagePath,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptySettingsCard extends StatelessWidget {
+  const _EmptySettingsCard({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(text),
       ),
     );
   }
@@ -1132,36 +1581,6 @@ class _DebugInfoScreenState extends State<DebugInfoScreen> {
   }
 }
 
-class _SettingsSectionHeader extends StatelessWidget {
-  const _SettingsSectionHeader({
-    required this.title,
-    required this.actionLabel,
-    required this.onAction,
-  });
-
-  final String title;
-  final String actionLabel;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-        ),
-        TextButton(
-          onPressed: onAction,
-          child: Text(actionLabel),
-        ),
-      ],
-    );
-  }
-}
-
 class _BrandCard extends StatelessWidget {
   const _BrandCard({
     required this.language,
@@ -1221,15 +1640,19 @@ class _BrandCard extends StatelessWidget {
 class _NamedOptionCardList extends StatelessWidget {
   const _NamedOptionCardList({
     required this.language,
+    required this.imageLabel,
     required this.items,
     required this.emptyLabel,
     required this.onRemove,
+    required this.onEditImagePath,
   });
 
   final AppLanguage language;
+  final String imageLabel;
   final List<NamedOption> items;
   final String emptyLabel;
   final ValueChanged<NamedOption> onRemove;
+  final ValueChanged<NamedOption> onEditImagePath;
 
   @override
   Widget build(BuildContext context) {
@@ -1245,15 +1668,73 @@ class _NamedOptionCardList extends StatelessWidget {
       children: items.map((NamedOption item) {
         return Card(
           margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            title: Text(item.name),
-            trailing: IconButton(
-              onPressed: () => onRemove(item),
-              icon: const Icon(Icons.delete_outline),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: ListTile(
+              leading: _NamedOptionImagePreview(
+                imagePath: item.imagePath,
+                fallbackIcon: Icons.image_outlined,
+              ),
+              title: Text(item.name),
+              subtitle: Text(
+                item.imagePath == null || item.imagePath!.isEmpty
+                    ? _l(language, '$imageLabel не добавлен', 'No $imageLabel')
+                    : _l(language, '$imageLabel добавлен', '$imageLabel added'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: Wrap(
+                spacing: 2,
+                children: <Widget>[
+                  IconButton(
+                    tooltip: _l(language, 'Изменить изображение', 'Edit image'),
+                    onPressed: () => onEditImagePath(item),
+                    icon: const Icon(Icons.photo_camera_outlined),
+                  ),
+                  IconButton(
+                    tooltip: _l(language, 'Удалить', 'Delete'),
+                    onPressed: () => onRemove(item),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ],
+              ),
             ),
           ),
         );
       }).toList(growable: false),
+    );
+  }
+}
+
+class _NamedOptionImagePreview extends StatelessWidget {
+  const _NamedOptionImagePreview({
+    required this.imagePath,
+    required this.fallbackIcon,
+  });
+
+  final String? imagePath;
+  final IconData fallbackIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final String? path = imagePath?.trim();
+    final bool hasImage = path != null && path.isNotEmpty;
+    final File? imageFile = hasImage ? File(path) : null;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 52,
+        height: 52,
+        color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+        child: imageFile != null && imageFile.existsSync()
+            ? Image.file(imageFile, fit: BoxFit.cover)
+            : Icon(
+                fallbackIcon,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+              ),
+      ),
     );
   }
 }
@@ -1472,7 +1953,7 @@ class _ModelInputDialogState extends State<_ModelInputDialog> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: _selectedBodyId,
+            initialValue: _selectedBodyId,
             decoration: InputDecoration(
               labelText: _l(widget.language, 'Кузов по умолчанию', 'Default body'),
             ),
@@ -1522,8 +2003,11 @@ Future<String?> _showTextInputDialog(
   BuildContext context, {
   required String title,
   required String label,
+  String initialValue = '',
 }) {
-  final TextEditingController controller = TextEditingController();
+  final TextEditingController controller = TextEditingController(
+    text: initialValue,
+  );
   return showDialog<String>(
     context: context,
     builder: (BuildContext context) {
@@ -1542,7 +2026,7 @@ Future<String?> _showTextInputDialog(
           FilledButton(
             onPressed: () {
               final String value = controller.text.trim();
-              if (value.isEmpty) {
+              if (value.isEmpty && initialValue.isEmpty) {
                 return;
               }
               Navigator.of(context).pop(value);

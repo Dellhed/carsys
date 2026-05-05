@@ -106,6 +106,8 @@ class ThicknessGaugeService extends ChangeNotifier {
   int _lastMeasurementOffset = 0;
   int _measurementSequence = 0;
   String? _errorMessage;
+  String? _errorCode;
+  int _errorSequence = 0;
   bool _initialized = false;
 
   ThicknessGaugeConnectionState get connectionState => _connectionState;
@@ -119,6 +121,8 @@ class ThicknessGaugeService extends ChangeNotifier {
   int get lastMeasurementOffset => _lastMeasurementOffset;
   int get measurementSequence => _measurementSequence;
   String? get errorMessage => _errorMessage;
+  String? get errorCode => _errorCode;
+  int get errorSequence => _errorSequence;
   bool get isConnected => _connectionState == ThicknessGaugeConnectionState.connected;
 
   Future<void> initialize() async {
@@ -136,6 +140,7 @@ class ThicknessGaugeService extends ChangeNotifier {
   Future<void> connect() async {
     await initialize();
     _errorMessage = null;
+    _errorCode = null;
     await _methods.invokeMethod<void>('connect');
   }
 
@@ -155,6 +160,14 @@ class ThicknessGaugeService extends ChangeNotifier {
       'openUrl',
       <String, Object?>{'url': url},
     );
+  }
+
+  Future<void> openAppSettings() async {
+    await _methods.invokeMethod<void>('openAppSettings');
+  }
+
+  static Future<String?> pickImageFromGallery() async {
+    return _methods.invokeMethod<String>('pickImageFromGallery');
   }
 
   Future<AppInfoSnapshot> getAppInfo() async {
@@ -259,6 +272,10 @@ class ThicknessGaugeService extends ChangeNotifier {
     _measurementSequence =
         (data['measurementSequence'] as int?) ?? _measurementSequence;
     _errorMessage = data['errorMessage'] as String?;
+    _errorCode = data['errorCode'] as String?;
+    if (_errorMessage != null || _errorCode != null) {
+      _errorSequence += 1;
+    }
   }
 
   Future<Map<Object?, Object?>> _invokeMap(

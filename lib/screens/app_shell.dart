@@ -40,8 +40,9 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   static const String _animationSpeedKey = 'report_animation_speed';
+  static const String _unitKey = 'app_unit';
   final ThicknessGaugeService _gaugeService = ThicknessGaugeService();
   final AudioPlayer _audioPlayer = AudioPlayer();
   int _currentIndex = 0;
@@ -70,14 +71,20 @@ class _AppShellState extends State<AppShell> {
   ActiveReportSession? _activeSession;
   ArchivedReport? _selectedArchivedReport;
   int _lastHandledMeasurementSequence = 0;
-  String? _lastErrorMessage;
+  int _lastHandledErrorSequence = 0;
   HomeScreenState _lastNotifiedHomeState = HomeScreenState.disconnected;
   bool _catalogLoaded = false;
   bool _bodyTemplatesLoaded = false;
+  bool _shouldReconnectGauge = false;
+  bool _gaugeWasConnectedBeforeBackground = false;
+  bool _gaugeNotFoundDialogVisible = false;
+  bool _permissionsDialogVisible = false;
+  Timer? _resumeReconnectTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _rangeItems = List<RangeItemData>.from(
       defaultRangeItems(AppStrings.of(widget.language)),
     );
@@ -95,12 +102,32 @@ class _AppShellState extends State<AppShell> {
       expert: _experts.first.name,
     );
     _animationSpeed = widget.prefs.getInt(_animationSpeedKey) ?? 3;
+    _unit = _loadUnit();
     _gaugeService.addListener(_handleGaugeChanged);
     unawaited(_loadArchivedReports());
     unawaited(_loadReportCatalog());
     unawaited(_loadReportBodyTemplates());
     unawaited(_gaugeService.initialize());
     unawaited(_syncKeepScreenOn());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _restoreGaugeConnectionIfNeeded();
+        break;
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        _gaugeWasConnectedBeforeBackground =
+            _homeState == HomeScreenState.connected ||
+            _homeState == HomeScreenState.connecting;
+        break;
+      case AppLifecycleState.detached:
+        break;
+    }
   }
 
   @override
@@ -139,6 +166,12 @@ class _AppShellState extends State<AppShell> {
               orElse: () => null,
             );
       setState(() {
+        for (int index = 0; index < _measurements.length; index++) {
+          _measurements[index] = _localizedMeasurement(
+            _measurements[index],
+            strings,
+          );
+        }
         _bodies = updatedBodies;
         if (nextBody != null) {
           _draft = _draft.copyWith(carBody: nextBody);
@@ -211,6 +244,23 @@ class _AppShellState extends State<AppShell> {
   bool get _displayInMillimeters => _unit == AppUnit.millimeters;
   bool get _reportAssetsLoaded => _catalogLoaded && _bodyTemplatesLoaded;
 
+  AppUnit _loadUnit() {
+    return switch (widget.prefs.getString(_unitKey)) {
+      'microns' => AppUnit.microns,
+      _ => AppUnit.millimeters,
+    };
+  }
+
+  Future<void> _setUnit(AppUnit unit) async {
+    setState(() {
+      _unit = unit;
+    });
+    await widget.prefs.setString(
+      _unitKey,
+      unit == AppUnit.microns ? 'microns' : 'millimeters',
+    );
+  }
+
   MeasurementData _buildMeasurement(
     AppStrings strings, {
     required int microns,
@@ -239,6 +289,8 @@ class _AppShellState extends State<AppShell> {
     );
     return MeasurementData(
       microns: microns,
+      flags: flags,
+      modeLabel: modeLabel,
       metalType: metalType,
       timestamp:
           '${timestamp.hour.toString().padLeft(2, '0')}:${timestamp.minute.toString().padLeft(2, '0')}:${timestamp.second.toString().padLeft(2, '0')}',
@@ -247,6 +299,38 @@ class _AppShellState extends State<AppShell> {
       itemTitle: _baseMaterialCode(flags, modeLabel: modeLabel),
       itemSubtitle: itemSubtitle,
       statusMessage: statusMessage,
+      statusBackgroundColor: statusBackgroundColor,
+      statusForegroundColor: _foregroundForStatusColor(statusBackgroundColor),
+    );
+  }
+
+  MeasurementData _localizedMeasurement(
+    MeasurementData data,
+    AppStrings strings,
+  ) {
+    final bool isPutty = (data.flags & 0x04) == 0x04;
+    final bool isZinc = (data.flags & 0x08) == 0x08;
+    final RangeItemData? range = _matchingRangeItem(data.microns);
+    final Color statusBackgroundColor =
+        range?.color ?? _legacyStatusColor(data.microns);
+    final String metalType = _baseMaterialLabel(
+      strings,
+      data.flags,
+      modeLabel: data.modeLabel,
+    );
+
+    return data.copyWith(
+      metalType: metalType,
+      itemTitle: _baseMaterialCode(data.flags, modeLabel: data.modeLabel),
+      itemSubtitle: _extendedMaterialLabel(
+        strings,
+        isPutty: isPutty,
+        isZinc: isZinc,
+        fallback: metalType,
+      ),
+      statusMessage: range?.message.isNotEmpty == true
+          ? range!.message
+          : _legacyStatusMessage(strings, data.microns),
       statusBackgroundColor: statusBackgroundColor,
       statusForegroundColor: _foregroundForStatusColor(statusBackgroundColor),
     );
@@ -423,14 +507,76 @@ class _AppShellState extends State<AppShell> {
     }
 
     final String? error = _gaugeService.errorMessage;
-    if (error != null && error.isNotEmpty && error != _lastErrorMessage) {
-      _lastErrorMessage = error;
+    if (error != null &&
+        error.isNotEmpty &&
+        _gaugeService.errorSequence != _lastHandledErrorSequence) {
+      _lastHandledErrorSequence = _gaugeService.errorSequence;
       _appendDebugLog('error=$error');
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error)));
+      if (_gaugeService.errorCode == 'device_not_found') {
+        unawaited(_showGaugeNotFoundDialog());
+      } else if (_gaugeService.errorCode == 'permissions_denied') {
+        unawaited(_showPermissionsRequiredDialog());
+      } else {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error)));
+      }
     }
     unawaited(_syncKeepScreenOn());
+  }
+
+  Future<void> _showGaugeNotFoundDialog() async {
+    if (_gaugeNotFoundDialogVisible || !mounted) {
+      return;
+    }
+    _gaugeNotFoundDialogVisible = true;
+    final AppStrings strings = AppStrings.of(widget.language);
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          content: Text(strings.gaugeNotFound),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(strings.ok),
+            ),
+          ],
+        );
+      },
+    );
+    _gaugeNotFoundDialogVisible = false;
+  }
+
+  Future<void> _showPermissionsRequiredDialog() async {
+    if (_permissionsDialogVisible || !mounted) {
+      return;
+    }
+    _permissionsDialogVisible = true;
+    final AppStrings strings = AppStrings.of(widget.language);
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text(strings.permissionsRequiredTitle),
+          content: Text(strings.permissionsRequiredMessage),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(strings.cancel),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                unawaited(_gaugeService.openAppSettings());
+              },
+              child: Text(strings.openSettings),
+            ),
+          ],
+        );
+      },
+    );
+    _permissionsDialogVisible = false;
   }
 
   Future<void> _syncKeepScreenOn() async {
@@ -476,7 +622,25 @@ class _AppShellState extends State<AppShell> {
     if (_homeState == HomeScreenState.connecting) {
       return;
     }
+    _shouldReconnectGauge = true;
     unawaited(_gaugeService.connect());
+  }
+
+  void _restoreGaugeConnectionIfNeeded() {
+    if (!_shouldReconnectGauge || !_gaugeWasConnectedBeforeBackground) {
+      return;
+    }
+    if (_homeState != HomeScreenState.disconnected) {
+      return;
+    }
+    _resumeReconnectTimer?.cancel();
+    _resumeReconnectTimer = Timer(const Duration(milliseconds: 500), () {
+      if (!mounted || _homeState != HomeScreenState.disconnected) {
+        return;
+      }
+      _appendDebugLog('reconnect_after_resume');
+      unawaited(_gaugeService.connect());
+    });
   }
 
   void _openRangeBoundaries() {
@@ -809,6 +973,14 @@ class _AppShellState extends State<AppShell> {
     if (session == null) {
       return;
     }
+    final NamedOption? company = _companies.cast<NamedOption?>().firstWhere(
+          (NamedOption? item) => item?.name == session.draft.company,
+          orElse: () => null,
+        );
+    final NamedOption? expert = _experts.cast<NamedOption?>().firstWhere(
+          (NamedOption? item) => item?.name == session.draft.expert,
+          orElse: () => null,
+        );
     final ArchivedReport report = ArchivedReport(
       id: session.id,
       title: session.metadata.reportName ?? 'Report ${session.id}',
@@ -817,6 +989,8 @@ class _AppShellState extends State<AppShell> {
       carBody: session.draft.carBody?.name ?? '--',
       company: session.draft.company ?? '--',
       expert: session.draft.expert ?? '--',
+      companyLogoPath: company?.imagePath,
+      expertPhotoPath: expert?.imagePath,
       createdAt: session.createdAt,
       metadata: session.metadata.copyWith(
         deviceSerial: _deviceSnapshot.serialNumber,
@@ -1160,6 +1334,8 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _resumeReconnectTimer?.cancel();
     _gaugeService.removeListener(_handleGaugeChanged);
     unawaited(_gaugeService.setKeepScreenOn(false));
     _audioPlayer.dispose();
@@ -1280,9 +1456,7 @@ class _AppShellState extends State<AppShell> {
               onLanguageChanged: widget.onLanguageChanged,
               onThemeChanged: widget.onThemeChanged,
               onUnitChanged: (AppUnit unit) {
-                setState(() {
-                  _unit = unit;
-                });
+                unawaited(_setUnit(unit));
               },
               onKeepScreenOnWhenConnectedChanged: (bool value) {
                 setState(() {

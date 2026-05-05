@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../app_settings.dart';
@@ -335,6 +337,17 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        if ((widget.report.companyLogoPath?.isNotEmpty ?? false) ||
+            (widget.report.expertPhotoPath?.isNotEmpty ?? false)) ...<Widget>[
+          _ReportMediaRow(
+            isDark: isDark,
+            companyLogoPath: widget.report.companyLogoPath,
+            expertPhotoPath: widget.report.expertPhotoPath,
+            companyLabel: _isEnglish ? 'Logo' : 'Логотип',
+            expertLabel: _isEnglish ? 'Expert photo' : 'Фото эксперта',
+          ),
+          const SizedBox(height: 12),
+        ],
         // ── General info ──
         _InfoCard(
           isDark: isDark,
@@ -500,6 +513,98 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
 enum _MenuAction { txt, pdf, delete }
 
 // ─── Shared UI components ─────────────────────────────────────────────────────
+
+class _ReportMediaRow extends StatelessWidget {
+  const _ReportMediaRow({
+    required this.isDark,
+    required this.companyLogoPath,
+    required this.expertPhotoPath,
+    required this.companyLabel,
+    required this.expertLabel,
+  });
+
+  final bool isDark;
+  final String? companyLogoPath;
+  final String? expertPhotoPath;
+  final String companyLabel;
+  final String expertLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: _ReportMediaPreview(
+            label: companyLabel,
+            imagePath: companyLogoPath,
+            isDark: isDark,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _ReportMediaPreview(
+            label: expertLabel,
+            imagePath: expertPhotoPath,
+            isDark: isDark,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReportMediaPreview extends StatelessWidget {
+  const _ReportMediaPreview({
+    required this.label,
+    required this.imagePath,
+    required this.isDark,
+  });
+
+  final String label;
+  final String? imagePath;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color borderColor = isDark
+        ? const Color(0xFF2D3640)
+        : const Color(0xFFE1E6EF);
+    final Color cardColor = isDark ? const Color(0xFF1B2027) : Colors.white;
+    final Color mutedColor =
+        isDark ? const Color(0xFF96A0AD) : const Color(0xFF6B7280);
+    final String? path = imagePath?.trim();
+    final File? imageFile = path == null || path.isEmpty ? null : File(path);
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cardColor,
+        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(label, style: TextStyle(color: mutedColor)),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(
+              height: 96,
+              width: double.infinity,
+              child: imageFile != null && imageFile.existsSync()
+                  ? Image.file(imageFile, fit: BoxFit.cover)
+                  : ColoredBox(
+                      color: mutedColor.withValues(alpha: 0.12),
+                      child: Icon(Icons.image_outlined, color: mutedColor),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _InfoCard extends StatelessWidget {
   const _InfoCard({

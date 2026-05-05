@@ -1,4 +1,4 @@
-﻿[
+[
     {
         "name":  "Abarth",
         "models":  [
@@ -5604,7 +5604,7 @@
                    ]
     },
     {
-        "name":  "GAZ (Р“РђР—)",
+        "name":  "GAZ (ГАЗ)",
         "models":  [
                        {
                            "name":  "3102 Volga",
@@ -9206,7 +9206,7 @@
                    ]
     },
     {
-        "name":  "LuAZ (Р›СѓРђР—)",
+        "name":  "LuAZ (ЛуАЗ)",
         "models":  [
                        {
                            "name":  "967",
@@ -14691,7 +14691,7 @@
                    ]
     },
     {
-        "name":  "TagAZ (РўР°РіРђР—)",
+        "name":  "TagAZ (ТагАЗ)",
         "models":  [
                        {
                            "name":  "Aquila",
@@ -15602,7 +15602,7 @@
                    ]
     },
     {
-        "name":  "UAZ (РЈРђР—)",
+        "name":  "UAZ (УАЗ)",
         "models":  [
                        {
                            "name":  "3151",
@@ -15760,7 +15760,7 @@
                    ]
     },
     {
-        "name":  "VAZ (Р’РђР—)",
+        "name":  "VAZ (ВАЗ)",
         "models":  [
                        {
                            "name":  "1111 Oka",
@@ -15831,7 +15831,7 @@
                            "body":  "Sedan"
                        },
                        {
-                           "name":  "2120 РќР°РґРµР¶РґР°",
+                           "name":  "2120 Надежда",
                            "body":  "Minivan"
                        },
                        {
@@ -15895,15 +15895,15 @@
                            "body":  "StationWagon"
                        },
                        {
-                           "name":  "РќРР’Рђ",
+                           "name":  "НИВА",
                            "body":  "SUV"
                        },
                        {
-                           "name":  "РќРР’Рђ Legend",
+                           "name":  "НИВА Legend",
                            "body":  "SUV"
                        },
                        {
-                           "name":  "РќРР’Рђ Travel",
+                           "name":  "НИВА Travel",
                            "body":  "SUV"
                        },
                        {

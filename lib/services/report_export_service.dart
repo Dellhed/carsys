@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -94,6 +96,12 @@ class ReportExportService {
     final String overviewSvg = await rootBundle.loadString(
       'assets/report_schemes/${_bodyFile(report.template.bodyId)}.svg',
     );
+    final pw.MemoryImage? companyLogo = await _loadPdfImage(
+      report.companyLogoPath,
+    );
+    final pw.MemoryImage? expertPhoto = await _loadPdfImage(
+      report.expertPhotoPath,
+    );
 
     final Map<String, List<ReportMeasurementRecord>> grouped = _groupByPartId(
       report.measurements,
@@ -112,7 +120,13 @@ class ReportExportService {
           ),
         ),
         build: (pw.Context context) => <pw.Widget>[
-          _pdfHeader(report, labels, overviewSvg),
+          _pdfHeader(
+            report,
+            labels,
+            overviewSvg,
+            companyLogo: companyLogo,
+            expertPhoto: expertPhoto,
+          ),
           pw.SizedBox(height: 12),
           pw.Text(
             '${labels.detailedMeasurements}:',
@@ -152,7 +166,7 @@ class ReportExportService {
             style: const pw.TextStyle(fontSize: 10),
           ),
           pw.SizedBox(height: 20),
-          _pdfSignature(report, labels),
+          _pdfSignature(report, labels, expertPhoto: expertPhoto),
         ],
       ),
     );
@@ -255,10 +269,25 @@ class ReportExportService {
     };
   }
 
+  static Future<pw.MemoryImage?> _loadPdfImage(String? path) async {
+    final String? trimmed = path?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      return null;
+    }
+    final File file = File(trimmed);
+    if (!await file.exists()) {
+      return null;
+    }
+    return pw.MemoryImage(await file.readAsBytes());
+  }
+
   static pw.Widget _pdfHeader(
     ArchivedReport report,
     _ExportText labels,
-    String overviewSvg,
+    String overviewSvg, {
+    pw.MemoryImage? companyLogo,
+    pw.MemoryImage? expertPhoto,
+  }
   ) {
     final List<pw.Widget> carLines = <pw.Widget>[
       _pdfLine(labels.brand, report.brand),
@@ -281,13 +310,16 @@ class ReportExportService {
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: <pw.Widget>[
-                  pw.Text(
-                    'CARSYS',
-                    style: pw.TextStyle(
-                      fontSize: 27,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
+                  if (companyLogo == null)
+                    pw.Text(
+                      'CARSYS',
+                      style: pw.TextStyle(
+                        fontSize: 27,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    )
+                  else
+                    pw.Image(companyLogo, width: 88, height: 42),
                   pw.SizedBox(height: 4),
                   pw.Text(
                     report.company.isEmpty ? 'Expert company' : report.company,
@@ -549,15 +581,23 @@ class ReportExportService {
     );
   }
 
-  static pw.Widget _pdfSignature(ArchivedReport report, _ExportText labels) {
+  static pw.Widget _pdfSignature(
+    ArchivedReport report,
+    _ExportText labels, {
+    pw.MemoryImage? expertPhoto,
+  }) {
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.end,
       children: <pw.Widget>[
         pw.Expanded(
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: <pw.Widget>[
-              pw.RichText(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: <pw.Widget>[
+              if (expertPhoto != null) ...<pw.Widget>[
+                pw.Image(expertPhoto, width: 64, height: 64),
+                pw.SizedBox(height: 6),
+              ],
+                pw.RichText(
                 text: pw.TextSpan(
                   children: <pw.InlineSpan>[
                     pw.TextSpan(
