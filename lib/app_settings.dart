@@ -80,8 +80,8 @@ class AppStrings {
   String get languageEnglish => 'English';
   String get themeLight => isEnglish ? 'Light' : 'Светлая';
   String get themeDark => isEnglish ? 'Dark' : 'Темная';
-  String get unitMkm => isEnglish ? 'MKM' : 'МКМ';
-  String get unitMm => 'MM';
+  String get unitMkm => isEnglish ? 'µm' : 'МКМ';
+  String get unitMm => isEnglish ? 'mm' : 'ММ';
 
   String get rangeListTitle =>
       isEnglish ? 'RANGE SETUP' : 'НАСТРОЙКА ДИАПАЗОНОВ';
@@ -96,8 +96,8 @@ class AppStrings {
       ? 'Choose min/max thickness, color and message. Ranges must not overlap.'
       : 'Выберите минимальную и максимальную толщину, цвет и текст сообщения. Диапазоны не должны пересекаться.';
   String get rangeStart =>
-      isEnglish ? 'Range start, mkm' : 'Начало диапазона, мкм';
-  String get rangeEnd => isEnglish ? 'Range end, mkm' : 'Конец диапазона, мкм';
+      isEnglish ? 'Range start, µm' : 'Начало диапазона, мкм';
+  String get rangeEnd => isEnglish ? 'Range end, µm' : 'Конец диапазона, мкм';
   String get rangeMessage => isEnglish ? 'Message text' : 'Текст сообщения';
   String get rangeMessageColor =>
       isEnglish ? 'Message color' : 'Цвет сообщения';
@@ -153,7 +153,7 @@ class AppStrings {
 
   String get homeAuto => isEnglish ? 'AUTO' : 'АВТО';
   String get homeMetalType => isEnglish ? 'METAL TYPE' : 'ТИП МЕТАЛЛА';
-  String get homeUnitMkm => isEnglish ? 'MKM' : 'МКМ';
+  String get homeUnitMkm => isEnglish ? 'µm' : 'МКМ';
   String get homeDisconnected =>
       isEnglish ? 'THICKNESS GAUGE NOT CONNECTED' : 'ТОЛЩИНОМЕР НЕ ПОДКЛЮЧЕН';
   String get homeConnect => isEnglish ? 'CONNECT' : 'ПОДКЛЮЧИТЬ';

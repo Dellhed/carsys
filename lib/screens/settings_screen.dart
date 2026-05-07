@@ -18,7 +18,7 @@ class RangeItemData {
   final bool enabled;
 
   String rangeLabel(AppStrings strings) {
-    return strings.isEnglish ? '$start to $end mkm' : 'от $start до $end мкм';
+    return strings.isEnglish ? '$start to $end µm' : 'от $start до $end мкм';
   }
 }
 

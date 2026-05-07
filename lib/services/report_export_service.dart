@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
@@ -173,8 +174,12 @@ class ReportExportService {
 
     final Uint8List bytes = await doc.save();
     final String filename = '${_safeFilename(report.title)}.pdf';
+    final Directory dir = await getTemporaryDirectory();
+    final File file = File('${dir.path}${Platform.pathSeparator}$filename');
+    await file.writeAsBytes(bytes, flush: true);
+
     await Share.shareXFiles(<XFile>[
-      XFile.fromData(bytes, name: filename, mimeType: 'application/pdf'),
+      XFile(file.path, name: filename, mimeType: 'application/pdf'),
     ], subject: filename);
   }
 
@@ -287,8 +292,7 @@ class ReportExportService {
     String overviewSvg, {
     pw.MemoryImage? companyLogo,
     pw.MemoryImage? expertPhoto,
-  }
-  ) {
+  }) {
     final List<pw.Widget> carLines = <pw.Widget>[
       _pdfLine(labels.brand, report.brand),
       _pdfLine(labels.model, report.model),
@@ -403,7 +407,7 @@ class ReportExportService {
         ),
         pw.SizedBox(height: 12),
         pw.Container(
-          height: 120,
+          height: 132,
           alignment: pw.Alignment.center,
           child: _pdfSchemeWithPoints(
             part: part,
@@ -499,59 +503,81 @@ class ReportExportService {
 
     const double designWidth = 350;
     const double designHeight = 400;
+    const double pointBadgeSize = 30;
+    const double pointBadgeRadius = pointBadgeSize / 2;
     final Map<String, ReportMeasurementRecord> byPoint =
         <String, ReportMeasurementRecord>{
           for (final ReportMeasurementRecord record in records)
             record.pointId: record,
         };
 
-    return pw.AspectRatio(
-      aspectRatio: designWidth / designHeight,
-      child: pw.Stack(
-        children: <pw.Widget>[
-          pw.Positioned(
-            left: part.x,
-            top: part.y,
-            child: pw.Transform.rotate(
-              angle: part.angle * 3.141592653589793 / 180,
-              child: pw.Transform.scale(
-                scale: part.z,
-                child: pw.SizedBox(
-                  width: designWidth,
-                  height: designHeight,
-                  child: pw.SvgImage(svg: overviewSvg, fit: pw.BoxFit.contain),
-                ),
-              ),
-            ),
-          ),
-          ...part.points.map((ReportPointTemplate point) {
-            final ReportMeasurementRecord? record = byPoint[point.id];
-            return pw.Positioned(
-              left: point.x - 7,
-              top: point.y - 7,
-              child: pw.Container(
-                width: 14,
-                height: 14,
-                alignment: pw.Alignment.center,
-                decoration: pw.BoxDecoration(
-                  shape: pw.BoxShape.circle,
-                  color: record == null
-                      ? PdfColors.white
-                      : _pdfColor(record.colorHex),
-                  border: pw.Border.all(color: PdfColors.red, width: 0.6),
-                ),
-                child: pw.Text(
-                  '${point.number}',
-                  style: pw.TextStyle(
-                    fontSize: 6,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColors.blue800,
+    return pw.FittedBox(
+      fit: pw.BoxFit.contain,
+      child: pw.SizedBox(
+        width: designWidth,
+        height: designHeight,
+        child: pw.Stack(
+          children: <pw.Widget>[
+            pw.Positioned(
+              left: part.x,
+              top: part.y,
+              child: pw.SizedBox(
+                width: designWidth,
+                height: designHeight,
+                child: pw.Transform.rotate(
+                  angle: part.angle * 3.141592653589793 / 180,
+                  alignment: pw.Alignment.center,
+                  child: pw.Transform.scale(
+                    scale: part.z,
+                    alignment: pw.Alignment.center,
+                    child: pw.Container(
+                      width: designWidth,
+                      height: designHeight,
+                      alignment: pw.Alignment.center,
+                      child: pw.SvgImage(
+                        svg: overviewSvg,
+                        fit: pw.BoxFit.contain,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            );
-          }),
-        ],
+            ),
+            ...part.points.map((ReportPointTemplate point) {
+              final ReportMeasurementRecord? record = byPoint[point.id];
+              final bool hasMeasurement = record != null;
+              return pw.Positioned(
+                left: point.x - pointBadgeRadius,
+                top: point.y - pointBadgeRadius,
+                child: pw.Container(
+                  width: pointBadgeSize,
+                  height: pointBadgeSize,
+                  alignment: pw.Alignment.center,
+                  decoration: pw.BoxDecoration(
+                    shape: pw.BoxShape.circle,
+                    color: hasMeasurement
+                        ? _pdfColor(record.colorHex)
+                        : PdfColors.white,
+                    border: pw.Border.all(
+                      color: hasMeasurement ? PdfColors.white : PdfColors.red,
+                      width: 3,
+                    ),
+                  ),
+                  child: pw.Text(
+                    '${point.number}',
+                    style: pw.TextStyle(
+                      fontSize: 15,
+                      fontWeight: pw.FontWeight.bold,
+                      color: hasMeasurement
+                          ? PdfColors.white
+                          : PdfColors.blue800,
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ],
+        ),
       ),
     );
   }
@@ -590,14 +616,14 @@ class ReportExportService {
       crossAxisAlignment: pw.CrossAxisAlignment.end,
       children: <pw.Widget>[
         pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: <pw.Widget>[
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: <pw.Widget>[
               if (expertPhoto != null) ...<pw.Widget>[
                 pw.Image(expertPhoto, width: 64, height: 64),
                 pw.SizedBox(height: 6),
               ],
-                pw.RichText(
+              pw.RichText(
                 text: pw.TextSpan(
                   children: <pw.InlineSpan>[
                     pw.TextSpan(
@@ -767,7 +793,7 @@ class _ExportText {
   String get ownerName => _isEnglish ? 'Name' : '\u0418\u043c\u044f';
   String get thickness =>
       _isEnglish ? 'Thickness' : '\u0422\u043e\u043b\u0449\u0438\u043d\u0430';
-  String get unitMkm => _isEnglish ? 'MKM' : '\u041c\u041a\u041c';
+  String get unitMkm => _isEnglish ? 'µm' : '\u041c\u041a\u041c';
   String get metalType => _isEnglish
       ? 'Metal type'
       : '\u0422\u0438\u043f \u043c\u0435\u0442\u0430\u043b\u043b\u0430';
